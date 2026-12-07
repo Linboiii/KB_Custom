@@ -2,128 +2,260 @@
   "info": {
     "_postman_id": "6f1c2b0e-8a8e-4c43-9a51-3c6f0b6c9a21",
     "name": "KeyCraft API",
-    "description": "KeyCraft — Custom Mechanical Keyboard Configurator REST API.\n\n1. Start the server: `npm start` (in /backend).\n2. Run **Register** or **Login** — the test script saves the JWT to the `token` collection variable.\n3. Protected requests inherit `Bearer {{token}}` from the collection.\n4. **Create Preset** saves the new id to `preset_id`, used by Update/Delete.",
+    "description": "API for my KeyCraft keyboard configurator app (Express + Zod + Prisma + JWT).\n\nStart the server first with `npm start` inside the backend folder. It runs on localhost:3000.\n\nYou can send the requests one by one from top to bottom, or click the collection and press Run to do all of them at once. Every request has tests so you can see what passed.\n\n- 1 · Auth: register, login and check who's logged in. The token gets saved automatically after login.\n- 2 · Presets: get, create and update keyboard presets. The new preset id is saved automatically too.\n- 3 · Validation & Security: what happens when you send bad data, no token, or try to edit someone else's preset.\n\nDemo account: billy@test.com / password123",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
     "type": "bearer",
-    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
   },
   "variable": [
-    { "key": "base_url", "value": "http://localhost:3000/api", "type": "string" },
-    { "key": "token", "value": "", "type": "string" },
-    { "key": "preset_id", "value": "1", "type": "string" }
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "other_token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "preset_id",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "new_email",
+      "value": "",
+      "type": "string"
+    }
   ],
   "item": [
     {
-      "name": "Auth",
+      "name": "0 · Health check",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 server is running', () => pm.response.to.have.status(200));",
+              "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Just checks if the server is running. No login needed.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "1 · Auth",
+      "description": "Register, login, and get the current user. Login saves the token so the other requests can use it.",
       "item": [
         {
-          "name": "Register",
+          "name": "Register (new user)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('new_email', `student_${Date.now()}@test.com`);"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201 Created', function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "if (json.success && json.data && json.data.token) {",
-                  "    pm.collectionVariables.set('token', json.data.token);",
-                  "    console.log('Saved token to collection variable');",
-                  "}"
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const j = pm.response.json();",
+                  "pm.test('Returns a JWT token', () => pm.expect(j.data.token).to.be.a('string'));",
+                  "pm.test('Password is never returned', () => pm.expect(j.data.user).to.not.have.property('password'));",
+                  "pm.collectionVariables.set('other_token', j.data.token);"
                 ]
               }
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Lin\",\n  \"email\": \"lin@example.com\",\n  \"password\": \"secret123\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/auth/register",
-              "host": ["{{base_url}}"],
-              "path": ["auth", "register"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
             },
-            "description": "Creates a user. Zod rules: name 2–60 chars, valid email, password min 6 chars. Returns 409 if the email is taken."
+            "description": "Makes a new account. The email is random every time so this doesn't fail when you run it again. I save this user's token as other_token to use it in the 403 test later.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Student\",\n  \"email\": \"{{new_email}}\",\n  \"password\": \"secret123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         },
         {
-          "name": "Login",
+          "name": "Login (billy)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200 OK', function () {",
-                  "    pm.response.to.have.status(200);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "if (json.success && json.data && json.data.token) {",
-                  "    pm.collectionVariables.set('token', json.data.token);",
-                  "    console.log('Saved token to collection variable');",
-                  "}"
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const j = pm.response.json();",
+                  "pm.test('Returns a JWT token', () => pm.expect(j.data.token).to.be.a('string'));",
+                  "pm.collectionVariables.set('token', j.data.token);"
                 ]
               }
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"lin@example.com\",\n  \"password\": \"secret123\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/auth/login",
-              "host": ["{{base_url}}"],
-              "path": ["auth", "login"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
             },
-            "description": "Returns { user, token }. Wrong email or password returns 401."
+            "description": "Login with the demo account. The token gets saved automatically so the next requests can use it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"billy@test.com\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         },
         {
           "name": "Get Me",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Token belongs to billy', () => pm.expect(pm.response.json().data.user.email).to.eql('billy@test.com'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{base_url}}/auth/me",
-              "host": ["{{base_url}}"],
-              "path": ["auth", "me"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
             },
-            "description": "Protected. Returns the logged-in user's profile and preset count."
+            "description": "Returns the user that owns the token. Needs to be logged in."
           },
           "response": []
         }
       ]
     },
     {
-      "name": "Presets",
+      "name": "2 · Presets (CRUD)",
+      "description": "Saving keyboard builds. You need to be logged in, and you can only see and change your own presets.",
       "item": [
         {
           "name": "List My Presets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns an array', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
             "url": {
               "raw": "{{base_url}}/presets",
-              "host": ["{{base_url}}"],
-              "path": ["presets"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets"
+              ]
             },
-            "description": "Protected. Returns only presets owned by the logged-in user, newest first."
+            "description": "Gets all of billy's presets. Other users' presets don't show up here."
           },
           "response": []
         },
@@ -135,84 +267,439 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201 Created', function () {",
-                  "    pm.response.to.have.status(201);",
-                  "});",
-                  "const json = pm.response.json();",
-                  "if (json.success && json.data && json.data.id) {",
-                  "    pm.collectionVariables.set('preset_id', String(json.data.id));",
-                  "    console.log('Saved preset_id = ' + json.data.id);",
-                  "}"
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const j = pm.response.json();",
+                  "pm.test('Has an id', () => pm.expect(j.data.id).to.be.a('number'));",
+                  "pm.test('Saved the layout', () => pm.expect(j.data.layoutType).to.eql('65%'));",
+                  "pm.collectionVariables.set('preset_id', String(j.data.id));"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Cyberpunk 65\",\n  \"layoutType\": \"65%\",\n  \"alphaColor\": \"#1A1A2E\",\n  \"modifierColor\": \"#16213E\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#0F0F1A\",\n  \"rgbMode\": \"RAINBOW_WAVE\",\n  \"rgbBrightness\": 0.8,\n  \"customKeycapsJson\": \"{\\\"keys\\\":{\\\"r0c0\\\":{\\\"color\\\":\\\"#05D9E8\\\",\\\"label\\\":\\\"Esc\\\",\\\"fnLabel\\\":\\\"`\\\"}}}\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/presets",
-              "host": ["{{base_url}}"],
-              "path": ["presets"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets"
+              ]
             },
-            "description": "Protected. layoutType: 60% | 65% | 75% | TKL | 100%. rgbMode: OFF | SOLID | BREATHING | RAINBOW_WAVE | PULSING. Colors: #RRGGBB or #AARRGGBB. rgbBrightness: 0–1. customKeycapsJson: a JSON object as a string (optional, defaults to \"{}\")."
-          },
-          "response": []
-        },
-        {
-          "name": "Create Preset (invalid — shows Zod errors)",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "description": "Saves a new keyboard preset. The id gets saved so Update and Delete use the right one.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"layoutType\": \"40%\",\n  \"alphaColor\": \"red\",\n  \"modifierColor\": \"#16213E\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#0F0F1A\",\n  \"rgbMode\": \"DISCO\",\n  \"rgbBrightness\": 5\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": {
-              "raw": "{{base_url}}/presets",
-              "host": ["{{base_url}}"],
-              "path": ["presets"]
-            },
-            "description": "Example of a 400 response: { success: false, message: \"Validation error\", errors: [{ field, message }, ...] }"
+              "raw": "{\n  \"name\": \"Cyberpunk 65 — Demo\",\n  \"layoutType\": \"65%\",\n  \"alphaColor\": \"#1B1B2F\",\n  \"modifierColor\": \"#3A2A5C\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#1A1A22\",\n  \"rgbMode\": \"RAINBOW_WAVE\",\n  \"rgbBrightness\": 0.8,\n  \"customKeycapsJson\": \"{\\\"version\\\":1,\\\"keys\\\":{\\\"r0c0\\\":{\\\"color\\\":\\\"#FF2A6D\\\",\\\"label\\\":\\\"Esc\\\"}}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "response": []
         },
         {
           "name": "Update Preset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Name updated', () => pm.expect(d.name).to.eql('Cyberpunk 65 — v2'));",
+                  "pm.test('RGB mode updated', () => pm.expect(d.rgbMode).to.eql('BREATHING'));",
+                  "pm.test('Untouched fields kept', () => pm.expect(d.layoutType).to.eql('65%'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Cyberpunk 65 v2\",\n  \"accentColor\": \"#05D9E8\",\n  \"rgbMode\": \"BREATHING\",\n  \"rgbBrightness\": 0.6\n}",
-              "options": { "raw": { "language": "json" } }
-            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/presets/{{preset_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["presets", "{{preset_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets",
+                "{{preset_id}}"
+              ]
             },
-            "description": "Protected. Send any subset of preset fields (at least one). Returns 403 if the preset belongs to someone else, 404 if it doesn't exist."
+            "description": "Changes the name and RGB of the preset. Only the fields I send get updated, the rest stays the same.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cyberpunk 65 — v2\",\n  \"rgbMode\": \"BREATHING\",\n  \"rgbBrightness\": 0.6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3 · Validation & Security",
+      "description": "Testing that the API rejects bad requests properly.",
+      "item": [
+        {
+          "name": "Register with bad data → 400 (Zod)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Envelope: success = false', () => pm.expect(pm.response.json().success).to.eql(false));",
+                  "const j = pm.response.json();",
+                  "pm.test('Message is \"Validation error\"', () => pm.expect(j.message).to.eql('Validation error'));",
+                  "pm.test('Lists the bad fields', () => pm.expect(j.errors.map(e => e.field)).to.include.members(['name','email','password']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Sends an empty name, a wrong email and a password that's too short. Zod catches it and says which fields are wrong.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login with wrong password → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Envelope: success = false', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Wrong password should be rejected.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"billy@test.com\",\n  \"password\": \"wrongpass\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register duplicate email → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Envelope: success = false', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "billy@test.com already exists, so this should fail.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Billy Again\",\n  \"email\": \"billy@test.com\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Me without token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+                  "pm.test('Envelope: success = false', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Same as Get Me but without the token. The auth middleware should block it.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Preset with bad colors → 400 (Zod)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Each bad field is reported', () => pm.expect(pm.response.json().errors.length).to.be.at.least(4));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/presets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets"
+              ]
+            },
+            "description": "Bad hex color, a layout that doesn't exist, a wrong RGB mode and brightness above 1. All of them should get rejected.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cyberpunk 65 — Demo\",\n  \"layoutType\": \"50%\",\n  \"alphaColor\": \"red\",\n  \"modifierColor\": \"#3A2A5C\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#1A1A22\",\n  \"rgbMode\": \"DISCO\",\n  \"rgbBrightness\": 7,\n  \"customKeycapsJson\": \"{\\\"version\\\":1,\\\"keys\\\":{\\\"r0c0\\\":{\\\"color\\\":\\\"#FF2A6D\\\",\\\"label\\\":\\\"Esc\\\"}}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Other user edits billy's preset → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+                  "pm.test('Envelope: success = false', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/presets/{{preset_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets",
+                "{{preset_id}}"
+              ]
+            },
+            "description": "Uses the token from the user we registered at the start to try to edit billy's preset. Should be blocked because it's not their preset.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hacked!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{other_token}}",
+                  "type": "string"
+                }
+              ]
+            }
           },
           "response": []
         },
         {
           "name": "Delete Preset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "header": [],
             "url": {
               "raw": "{{base_url}}/presets/{{preset_id}}",
-              "host": ["{{base_url}}"],
-              "path": ["presets", "{{preset_id}}"]
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets",
+                "{{preset_id}}"
+              ]
             },
-            "description": "Protected. Deletes the preset if it belongs to the logged-in user."
+            "description": "Billy deletes his own preset."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete same preset again → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Envelope: success = false', () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/presets/{{preset_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets",
+                "{{preset_id}}"
+              ]
+            },
+            "description": "Deleting it again should give 404 because it's already gone."
           },
           "response": []
         }

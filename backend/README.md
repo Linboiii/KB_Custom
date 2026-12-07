@@ -1,11 +1,12 @@
 # KeyCraft API
 
-REST API for the KeyCraft keyboard configurator app (`../keyConfig`).
-Node.js + Express 5 + Zod 4 + Prisma 6 (SQLite) + JWT.
+This is the backend for my KeyCraft app. It handles user accounts and saving keyboard presets.
+
+Built with Node.js + Express, Zod (validation), Prisma (database, using SQLite) and JWT (login tokens).
 
 ## Setup
 
-Needs Node.js 18 or newer.
+You need Node.js 18 or newer.
 
 ```bash
 cd backend
@@ -15,56 +16,61 @@ npx prisma migrate dev --name init
 npm start
 ```
 
-The API runs at `http://localhost:3000/api`. The Android emulator reaches it at `http://10.0.2.2:3000/api/`.
+The server runs on `http://localhost:3000/api`. I used SQLite so you don't have to install a database, it just makes a `dev.db` file.
 
-If you see `@prisma/client did not initialize yet`, run `npx prisma generate` (newer npm versions can skip Prisma's install script).
+If you get the error `@prisma/client did not initialize yet`, run `npx prisma generate` and start again.
 
-Other commands:
+Other commands I use:
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Start with auto-restart on file changes |
-| `npm run smoke` | Test all endpoints against the running server (22 checks) |
-| `npx prisma studio` | Browse the database in your browser |
+- `npm run dev` restarts the server automatically when I change a file
+- `npm run smoke` tests all the endpoints against the running server
+- `npx prisma studio` opens the database in the browser so you can see the data
 
 ## Endpoints
 
-| Method | Path | Auth | Body |
-| --- | --- | --- | --- |
-| POST | `/api/auth/register` | – | `name`, `email`, `password` (min 6) |
-| POST | `/api/auth/login` | – | `email`, `password` |
-| GET | `/api/auth/me` | Bearer | – |
-| GET | `/api/presets` | Bearer | – |
-| POST | `/api/presets` | Bearer | preset fields |
-| PUT | `/api/presets/:id` | Bearer | any preset fields (at least one) |
-| DELETE | `/api/presets/:id` | Bearer | – |
+Auth:
 
-Preset fields:
+- `POST /api/auth/register` makes a new account. Needs `name`, `email`, `password` (at least 6 characters)
+- `POST /api/auth/login` logs in with `email` and `password`, and gives back a token
+- `GET /api/auth/me` returns the logged in user (needs token)
 
-| Field | Rule |
-| --- | --- |
-| `name` | 1–60 chars |
-| `layoutType` | `60%`, `65%`, `75%`, `TKL`, `100%` |
-| `alphaColor`, `modifierColor`, `accentColor`, `caseColor` | `#RRGGBB` or `#AARRGGBB` |
-| `rgbMode` | `OFF`, `SOLID`, `BREATHING`, `RAINBOW_WAVE`, `PULSING` |
-| `rgbBrightness` | number 0–1 |
-| `customKeycapsJson` | JSON object as a string, optional (default `"{}"`) |
+Presets (all need a token):
 
-The Android app stores the RGB light color, per-key paint and remapped legends in `customKeycapsJson`. Key ids are `r<row>c<column>` in the chosen layout:
+- `GET /api/presets` gets all your presets. You only get your own, not other people's
+- `POST /api/presets` saves a new preset
+- `PUT /api/presets/:id` updates a preset. You can send just the fields you want to change
+- `DELETE /api/presets/:id` deletes a preset
+
+For the protected ones, send the token in the header like this: `Authorization: Bearer <token>`.
+
+### Preset fields
+
+- `name`: 1 to 60 characters
+- `layoutType`: `60%`, `65%`, `75%`, `TKL` or `100%`
+- `alphaColor`, `modifierColor`, `accentColor`, `caseColor`: hex colors like `#FF2A6D`
+- `rgbMode`: `OFF`, `SOLID`, `BREATHING`, `RAINBOW_WAVE` or `PULSING`
+- `rgbBrightness`: number from 0 to 1
+- `customKeycapsJson`: optional, a JSON string. The app puts extra stuff here like the RGB color, the case material and per-key colors/labels
+
+Example of `customKeycapsJson`:
 
 ```json
-{"version": 1, "rgbColor": "#05D9E8", "keys": {"r1c1": {"color": "#F1C40F", "label": "Q", "fnLabel": "Esc"}}}
+{"version": 1, "rgbColor": "#05D9E8", "caseMaterial": "ANODIZED", "keys": {"r1c1": {"color": "#F1C40F", "label": "Q", "fnLabel": "Esc"}}}
 ```
+
+Key ids are `r<row>c<column>`, so `r1c1` is row 1, column 1.
 
 ## Responses
 
-Success:
+Every response has the same shape so the app can handle them the same way.
+
+When it works:
 
 ```json
 { "success": true, "message": "Login successful", "data": { "user": { ... }, "token": "..." } }
 ```
 
-Validation error (400):
+When validation fails (400), it tells you which fields are wrong:
 
 ```json
 {
@@ -77,32 +83,40 @@ Validation error (400):
 }
 ```
 
-Other errors: `401` (no/invalid token, wrong login), `403` (preset belongs to another user), `404` (not found), `409` (email already registered).
+Other errors:
 
-## Postman
+- `401` no token, bad token, or wrong password
+- `403` you tried to change a preset that isn't yours
+- `404` preset not found
+- `409` email is already registered
 
-Import `KeyCraft_Postman_Collection.json`. Run **Register** or **Login** first: the test script saves the token, and every protected request uses it automatically. **Create Preset** saves `preset_id` for Update and Delete.
+## Testing with Postman
 
-## Switching to MySQL
+Import `KeyCraft_Postman_Collection.json` into Postman. It has all the endpoints plus some error cases.
 
-1. In `prisma/schema.prisma` change `provider = "sqlite"` to `provider = "mysql"`.
-2. In `.env` set `DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/keycraft"`.
-3. Delete `prisma/migrations/`, then run `npx prisma migrate dev --name init`.
+The easiest way is to click the collection and press **Run**, it goes through everything in order and every request has tests. You can also send them one by one. Login saves the token automatically, so you don't have to copy paste it. Create Preset also saves the new id for Update and Delete.
 
-## Project layout
+Demo account: `billy@test.com` / `password123`
+
+## Using MySQL instead
+
+1. In `prisma/schema.prisma` change `provider = "sqlite"` to `provider = "mysql"`
+2. In `.env` change `DATABASE_URL` to `"mysql://USER:PASSWORD@localhost:3306/keycraft"`
+3. Delete the `prisma/migrations` folder and run `npx prisma migrate dev --name init` again
+
+## Folder structure
 
 ```
 src/
   server.js              starts the server
-  app.js                 Express app, routes, error handling
-  lib/prisma.js          shared Prisma client
-  lib/http.js            HttpError + success helper
-  middleware/validate.js validate(schema) — Zod safeParse → 400
-  middleware/auth.js     Bearer JWT check → req.user
-  middleware/error.js    404 + error → JSON
-  schemas/               Zod schemas
-  controllers/           route handlers
-  routes/                routers
-prisma/schema.prisma     User + Preset models
-scripts/smoke-test.js    end-to-end check
+  app.js                 sets up express and the routes
+  lib/                   prisma client + small helpers
+  middleware/validate.js checks the request body with a Zod schema
+  middleware/auth.js     checks the JWT token
+  middleware/error.js    turns errors into JSON responses
+  schemas/               the Zod schemas
+  controllers/           the actual logic for each route
+  routes/                the routes
+prisma/schema.prisma     database models (User and Preset)
+scripts/smoke-test.js    tests all endpoints
 ```
