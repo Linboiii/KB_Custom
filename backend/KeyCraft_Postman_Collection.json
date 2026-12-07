@@ -1,0 +1,222 @@
+{
+  "info": {
+    "_postman_id": "6f1c2b0e-8a8e-4c43-9a51-3c6f0b6c9a21",
+    "name": "KeyCraft API",
+    "description": "KeyCraft — Custom Mechanical Keyboard Configurator REST API.\n\n1. Start the server: `npm start` (in /backend).\n2. Run **Register** or **Login** — the test script saves the JWT to the `token` collection variable.\n3. Protected requests inherit `Bearer {{token}}` from the collection.\n4. **Create Preset** saves the new id to `preset_id`, used by Update/Delete.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3000/api", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "preset_id", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "    console.log('Saved token to collection variable');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Lin\",\n  \"email\": \"lin@example.com\",\n  \"password\": \"secret123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Creates a user. Zod rules: name 2–60 chars, valid email, password min 6 chars. Returns 409 if the email is taken."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && json.data.token) {",
+                  "    pm.collectionVariables.set('token', json.data.token);",
+                  "    console.log('Saved token to collection variable');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"lin@example.com\",\n  \"password\": \"secret123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Returns { user, token }. Wrong email or password returns 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "me"]
+            },
+            "description": "Protected. Returns the logged-in user's profile and preset count."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Presets",
+      "item": [
+        {
+          "name": "List My Presets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/presets",
+              "host": ["{{base_url}}"],
+              "path": ["presets"]
+            },
+            "description": "Protected. Returns only presets owned by the logged-in user, newest first."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Preset",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (json.success && json.data && json.data.id) {",
+                  "    pm.collectionVariables.set('preset_id', String(json.data.id));",
+                  "    console.log('Saved preset_id = ' + json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cyberpunk 65\",\n  \"layoutType\": \"65%\",\n  \"alphaColor\": \"#1A1A2E\",\n  \"modifierColor\": \"#16213E\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#0F0F1A\",\n  \"rgbMode\": \"RAINBOW_WAVE\",\n  \"rgbBrightness\": 0.8,\n  \"customKeycapsJson\": \"{\\\"keys\\\":{\\\"r0c0\\\":{\\\"color\\\":\\\"#05D9E8\\\",\\\"label\\\":\\\"Esc\\\",\\\"fnLabel\\\":\\\"`\\\"}}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/presets",
+              "host": ["{{base_url}}"],
+              "path": ["presets"]
+            },
+            "description": "Protected. layoutType: 60% | 65% | 75% | TKL | 100%. rgbMode: OFF | SOLID | BREATHING | RAINBOW_WAVE | PULSING. Colors: #RRGGBB or #AARRGGBB. rgbBrightness: 0–1. customKeycapsJson: a JSON object as a string (optional, defaults to \"{}\")."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Preset (invalid — shows Zod errors)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"layoutType\": \"40%\",\n  \"alphaColor\": \"red\",\n  \"modifierColor\": \"#16213E\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#0F0F1A\",\n  \"rgbMode\": \"DISCO\",\n  \"rgbBrightness\": 5\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/presets",
+              "host": ["{{base_url}}"],
+              "path": ["presets"]
+            },
+            "description": "Example of a 400 response: { success: false, message: \"Validation error\", errors: [{ field, message }, ...] }"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Preset",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Cyberpunk 65 v2\",\n  \"accentColor\": \"#05D9E8\",\n  \"rgbMode\": \"BREATHING\",\n  \"rgbBrightness\": 0.6\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/presets/{{preset_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["presets", "{{preset_id}}"]
+            },
+            "description": "Protected. Send any subset of preset fields (at least one). Returns 403 if the preset belongs to someone else, 404 if it doesn't exist."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Preset",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/presets/{{preset_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["presets", "{{preset_id}}"]
+            },
+            "description": "Protected. Deletes the preset if it belongs to the logged-in user."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

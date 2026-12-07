@@ -1,0 +1,48 @@
+// KeyCraft database schema
+//
+// Default: SQLite (file:./dev.db) — runs with `npx prisma migrate dev --name init`
+// and needs no database server.
+//
+// To switch to MySQL:
+//   1. Change   provider = "sqlite"   to   provider = "mysql"
+//   2. In .env set DATABASE_URL="mysql://USER:PASSWORD@localhost:3306/keycraft"
+//   3. Delete the prisma/migrations folder (SQLite migrations don't apply to MySQL)
+//   4. Run `npx prisma migrate dev --name init` again
+//   Optional for MySQL: mark long text fields with @db.Text (e.g. customKeycapsJson).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  presets   Preset[]
+}
+
+model Preset {
+  id                Int      @id @default(autoincrement())
+  userId            Int
+  name              String
+  layoutType        String   // "60%" | "65%" | "75%" | "TKL" | "100%"
+  alphaColor        String   // hex, e.g. "#E8E4D8"
+  modifierColor     String
+  accentColor       String
+  caseColor         String
+  rgbMode           String   // "OFF" | "SOLID" | "BREATHING" | "RAINBOW_WAVE" | "PULSING"
+  rgbBrightness     Float    // 0.0 – 1.0
+  customKeycapsJson String   // JSON string: per-key colors + remapped legends
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

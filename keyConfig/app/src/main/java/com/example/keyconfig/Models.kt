@@ -2,11 +2,29 @@ package com.example.keyconfig
 
 enum class KeyType { ALPHA, MOD, ACCENT }
 
+/** Names match the backend's rgbMode values exactly. */
 enum class RgbMode(val label: String) {
-    OFF("Off"), STATIC("Static"), RAINBOW("Rainbow"), BREATHING("Breathing"), WAVE("Wave")
+    OFF("Off"), SOLID("Solid"), BREATHING("Breathing"), RAINBOW_WAVE("Rainbow Wave"), PULSING("Pulsing");
+
+    companion object {
+        fun fromApi(value: String?) = entries.firstOrNull { it.name == value } ?: RAINBOW_WAVE
+    }
 }
 
-enum class ColorTarget(val label: String) { CASE("Case"), ALPHAS("Alphas"), MODS("Mods"), ACCENTS("Accents") }
+/** Case finish. Anodized uses the colorway's case color; the others have fixed looks. */
+enum class CaseMaterial(val label: String, val code: String) {
+    ANODIZED("Anodized Aluminum", "AL-6063"),
+    POLYCARBONATE("Frosted Polycarbonate", "PC-FROST"),
+    BRASS("Brass", "CuZn-260"),
+    NAVY("Navy Anodized", "AL-NAVY"),
+    CARBON("Matte Carbon", "CF-MATTE");
+
+    companion object {
+        fun fromKey(value: String?) = entries.firstOrNull { it.name == value } ?: ANODIZED
+    }
+}
+
+enum class ColorTarget(val label: String) { ALPHAS("Alphas"), MODS("Modifiers"), ACCENTS("Accents"), CASE("Case") }
 
 /** Satu keycap pada grid. x, y, w dalam satuan "u" (1u = keycap standar). */
 data class KeyDef(
@@ -21,18 +39,20 @@ data class KeyDef(
 /** Warna ARGB (Int). Warna legend dipilih otomatis berdasarkan kontras. */
 data class Colorway(val case: Int, val alphas: Int, val mods: Int, val accents: Int)
 
-data class Preset(val name: String, val colorway: Colorway)
+/** Built-in colorway preset (not the same as a cloud-saved build). */
+data class ColorPreset(val name: String, val colorway: Colorway, val rgbColor: Int)
 
 object Presets {
     val all = listOf(
-        Preset("Classic", Colorway(0xFF333333.toInt(), 0xFFE8E4D8.toInt(), 0xFF9A9A9A.toInt(), 0xFFC0392B.toInt())),
-        Preset("Dark Mode", Colorway(0xFF111111.toInt(), 0xFF2A2A2E.toInt(), 0xFF1A1A1D.toInt(), 0xFF00BCD4.toInt())),
-        Preset("Sakura", Colorway(0xFFF5E1E7.toInt(), 0xFFFFFFFF.toInt(), 0xFFF4B6C8.toInt(), 0xFFD64F7A.toInt())),
-        Preset("Forest", Colorway(0xFF1E3A2F.toInt(), 0xFF3B5B4A.toInt(), 0xFF2A4538.toInt(), 0xFFE0B04A.toInt()))
+        ColorPreset("Cyberpunk", Colorway(0xFF0F0F1A.toInt(), 0xFF1B1B2F.toInt(), 0xFF2D1B4E.toInt(), 0xFFFF2A6D.toInt()), 0xFF05D9E8.toInt()),
+        ColorPreset("Botanical", Colorway(0xFFDAD7CD.toInt(), 0xFFF2F0E6.toInt(), 0xFF8FA98F.toInt(), 0xFF3A5A40.toInt()), 0xFF95D5B2.toInt()),
+        ColorPreset("Retro 9009", Colorway(0xFFC9C3B6.toInt(), 0xFFE3DED1.toInt(), 0xFF9B9A96.toInt(), 0xFFB5463A.toInt()), 0xFF7FB89A.toInt()),
+        ColorPreset("Stealth", Colorway(0xFF0B0B0B.toInt(), 0xFF1C1C1C.toInt(), 0xFF151515.toInt(), 0xFF2B2B2B.toInt()), 0xFFB0B0B0.toInt()),
+        ColorPreset("Sakura", Colorway(0xFFF5E1E7.toInt(), 0xFFFFFFFF.toInt(), 0xFFF4B6C8.toInt(), 0xFFD64F7A.toInt()), 0xFFFF8FB1.toInt())
     )
     val palette = listOf(
-        0xFFFFFFFF, 0xFFE8E4D8, 0xFF9A9A9A, 0xFF333333, 0xFF111111, 0xFFC0392B, 0xFFE67E22,
-        0xFFF1C40F, 0xFF27AE60, 0xFF00BCD4, 0xFF2980B9, 0xFF8E44AD, 0xFFD64F7A, 0xFFF4B6C8
+        0xFFFFFFFF, 0xFFE8E4D8, 0xFF9A9A9A, 0xFF333333, 0xFF111111, 0xFFC0392B, 0xFFFF2A6D, 0xFFE67E22,
+        0xFFF1C40F, 0xFF27AE60, 0xFF8FA98F, 0xFF05D9E8, 0xFF2980B9, 0xFF8E44AD, 0xFFF4B6C8
     ).map { it.toInt() }
 }
 
