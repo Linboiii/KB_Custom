@@ -106,12 +106,10 @@ import com.example.keyconfig.ui.theme.KC
 import kotlinx.coroutines.launch
 import kotlin.math.sin
 
-/** Which keycap group the Colorway deck's swatches apply to. BRUSH = per-key paint. */
 private enum class DeckTarget(val label: String) { ALPHAS("Alphas"), MODS("Mods"), ACCENTS("Accents"), BRUSH("Brush") }
 
 private val ZOOM_STEPS = listOf(1f, 1.4f, 1.8f)
 
-/** Vivid colors that read well as LED light. */
 private val LED_PALETTE = listOf(
     0xFF05D9E8, 0xFFFF2A6D, 0xFF00FF9C, 0xFFFFB547, 0xFF8E44FF, 0xFFFFFFFF, 0xFF2D7BFF, 0xFFFF5A1F
 ).map { it.toInt() }
@@ -156,7 +154,7 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().weight(0.44f).padding(horizontal = 12.dp)
             )
             HardwareSegmented(
-                options = listOf("Colorway", "Case", "RGB", "Keymap"),
+                options = listOf("Colorway", "Case", "RGB", "Keymap", "Switch"),
                 selectedIndex = deckTab,
                 onSelect = { deckTab = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
@@ -179,7 +177,8 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
                     }
                     1 -> CaseDeck(vm)
                     2 -> RgbDeck(vm)
-                    else -> KeymapDeck(vm)
+                    3 -> KeymapDeck(vm)
+                    else -> SwitchStudioDeck(vm)
                 }
             }
         }
@@ -207,8 +206,6 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
         )
     }
 }
-
-// ================================================================ top bar
 
 @Composable
 private fun StudioTopBar(vm: KeyboardViewModel, onBack: () -> Unit, onExport: () -> Unit) {
@@ -252,8 +249,6 @@ private fun StudioTopBar(vm: KeyboardViewModel, onBack: () -> Unit, onExport: ()
     }
 }
 
-// ================================================================ deskmat stage
-
 @Composable
 private fun DeskmatStage(
     vm: KeyboardViewModel,
@@ -291,7 +286,6 @@ private fun DeskmatStage(
             Spacer(Modifier.height(46.dp))
         }
 
-        // HUD: layout + layer (top-left), mode (top-right)
         Row(Modifier.align(Alignment.TopStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             var layoutMenu by remember { mutableStateOf(false) }
             Box {
@@ -319,7 +313,6 @@ private fun DeskmatStage(
             }
         }
 
-        // HUD: dimensions (bottom-left), zoom + center reset (bottom-right)
         val units = keys.maxOf { it.x + it.w }
         val rows = (keys.maxOf { it.y } + 1).toInt()
         Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -333,7 +326,6 @@ private fun DeskmatStage(
     }
 }
 
-/** Textured deskmat: dark gradient, faint grid + topographic contours, vignette and a stitched border. */
 private fun Modifier.deskmat() = this.drawBehind {
     drawRect(Brush.verticalGradient(listOf(Color(0xFF101725), Color(0xFF080B12))))
     val step = 18.dp.toPx()
@@ -387,8 +379,6 @@ private fun StudioMenuItem(label: String, selected: Boolean, dot: Color? = null,
         onClick = onClick
     )
 }
-
-// ================================================================ deck: colorway
 
 @Composable
 private fun ColorwayDeck(vm: KeyboardViewModel, target: DeckTarget, onTarget: (DeckTarget) -> Unit) {
@@ -459,7 +449,6 @@ private fun PresetCard(preset: ColorPreset, selected: Boolean, onClick: () -> Un
     }
 }
 
-/** Overlapping circular keycap preview (used by colorway cards). */
 @Composable
 private fun KeycapDot(color: Int, modifier: Modifier = Modifier) {
     Canvas(modifier.size(36.dp)) {
@@ -474,8 +463,6 @@ private fun KeycapDot(color: Int, modifier: Modifier = Modifier) {
         drawCircle(Color.Black.copy(alpha = 0.18f), radius = r * 0.55f, center = center + Offset(0f, r * 0.1f))
     }
 }
-
-// ================================================================ deck: case & plate
 
 @Composable
 private fun CaseDeck(vm: KeyboardViewModel) {
@@ -535,7 +522,6 @@ private fun MaterialCard(material: CaseMaterial, caseColor: Int, selected: Boole
     }
 }
 
-/** Little machined slab showing the finish. */
 @Composable
 private fun MaterialSwatch(material: CaseMaterial, caseColor: Int, modifier: Modifier) {
     Canvas(modifier) {
@@ -579,8 +565,6 @@ private fun lerpColor(a: Color, b: Color, t: Float) = Color(
     blue = a.blue + (b.blue - a.blue) * t,
     alpha = 1f
 )
-
-// ================================================================ deck: RGB studio
 
 @Composable
 private fun RgbDeck(vm: KeyboardViewModel) {
@@ -653,8 +637,6 @@ private fun ModePill(mode: RgbMode, active: Boolean, color: Color, onClick: () -
     }
 }
 
-// ================================================================ deck: keymap
-
 @Composable
 private fun KeymapDeck(vm: KeyboardViewModel) {
     GlassPanel {
@@ -720,7 +702,6 @@ private fun BindingRow(label: String, value: String, active: Boolean, color: Col
     }
 }
 
-/** A single sculpted keycap drawn in Compose, for the inspector. */
 @Composable
 private fun KeyPreview(primary: String, fn: String, color: Int) {
     val base = Color(color)
@@ -748,8 +729,6 @@ private fun KeyPreview(primary: String, fn: String, color: Int) {
         }
     }
 }
-
-// ================================================================ remap sheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -810,9 +789,6 @@ private fun RemapSheet(
     }
 }
 
-// ================================================================ export
-
-/** Saves a PNG of the board to Pictures/KeyCraft. */
 private fun exportPng(ctx: Context, vm: KeyboardViewModel) {
     val geo = BoardGeometry(vm.keys, 2400f)
     val bmp = Bitmap.createBitmap(geo.width.toInt(), geo.height.toInt(), Bitmap.Config.ARGB_8888)

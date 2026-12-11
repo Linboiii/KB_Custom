@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "6f1c2b0e-8a8e-4c43-9a51-3c6f0b6c9a21",
     "name": "KeyCraft API",
-    "description": "API for my KeyCraft keyboard configurator app (Express + Zod + Prisma + JWT).\n\nStart the server first with `npm start` inside the backend folder. It runs on localhost:3000.\n\nYou can send the requests one by one from top to bottom, or click the collection and press Run to do all of them at once. Every request has tests so you can see what passed.\n\n- 1 · Auth: register, login and check who's logged in. The token gets saved automatically after login.\n- 2 · Presets: get, create and update keyboard presets. The new preset id is saved automatically too.\n- 3 · Validation & Security: what happens when you send bad data, no token, or try to edit someone else's preset.\n\nDemo account: billy@test.com / password123",
+    "description": "API for my KeyCraft keyboard configurator app (Express + Zod + Prisma + JWT).\n\nStart the server first with `npm run dev` inside the backend folder. It runs on localhost:3000.\n\nYou can send the requests one by one from top to bottom, or click the collection and press Run to do all of them at once. Every request has tests so you can see what passed.\n\n- 1 · Auth: register, login and check who's logged in. The token gets saved automatically after login.\n- 2 · Presets: get, create and update keyboard presets. The new preset id is saved automatically too.\n- 3 · Validation & Security: what happens when you send bad data, no token, or try to edit someone else's preset.\n\nDemo account: billy@test.com / password123\n- 4 · Parts Catalog: browse the parts store, filter by category and search. No token needed.\n- 5 · Cart: add parts, change quantity, remove, and checkout. Needs the token.\n",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -40,6 +40,22 @@
       "key": "new_email",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "part_id",
+      "value": ""
+    },
+    {
+      "key": "switch_part_id",
+      "value": ""
+    },
+    {
+      "key": "cart_item_id",
+      "value": ""
+    },
+    {
+      "key": "cart_qty",
+      "value": ""
     }
   ],
   "item": [
@@ -272,7 +288,8 @@
                   "const j = pm.response.json();",
                   "pm.test('Has an id', () => pm.expect(j.data.id).to.be.a('number'));",
                   "pm.test('Saved the layout', () => pm.expect(j.data.layoutType).to.eql('65%'));",
-                  "pm.collectionVariables.set('preset_id', String(j.data.id));"
+                  "pm.collectionVariables.set('preset_id', String(j.data.id));",
+                  "pm.test('Switch Lab settings were saved', () => { const d = pm.response.json().data; pm.expect(d.switchType).to.eql('Tactile'); pm.expect(d.switchHousing).to.eql('Nylon'); pm.expect(d.springWeight).to.eql(62); });"
                 ]
               }
             }
@@ -294,16 +311,48 @@
                 "presets"
               ]
             },
-            "description": "Saves a new keyboard preset. The id gets saved so Update and Delete use the right one.",
+            "description": "Saves a new keyboard preset. The id gets saved so Update and Delete use the right one. It also saves the Switch Lab settings (switch type, housing, stem, spring weight, lubed, filmed) in the same request.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Cyberpunk 65 — Demo\",\n  \"layoutType\": \"65%\",\n  \"alphaColor\": \"#1B1B2F\",\n  \"modifierColor\": \"#3A2A5C\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#1A1A22\",\n  \"rgbMode\": \"RAINBOW_WAVE\",\n  \"rgbBrightness\": 0.8,\n  \"customKeycapsJson\": \"{\\\"version\\\":1,\\\"keys\\\":{\\\"r0c0\\\":{\\\"color\\\":\\\"#FF2A6D\\\",\\\"label\\\":\\\"Esc\\\"}}}\"\n}",
+              "raw": "{\n  \"name\": \"Cyberpunk 65 — Demo\",\n  \"layoutType\": \"65%\",\n  \"alphaColor\": \"#1B1B2F\",\n  \"modifierColor\": \"#3A2A5C\",\n  \"accentColor\": \"#FF2A6D\",\n  \"caseColor\": \"#1A1A22\",\n  \"rgbMode\": \"RAINBOW_WAVE\",\n  \"rgbBrightness\": 0.8,\n  \"customKeycapsJson\": \"{\\\"version\\\":1,\\\"keys\\\":{\\\"r0c0\\\":{\\\"color\\\":\\\"#FF2A6D\\\",\\\"label\\\":\\\"Esc\\\"}}}\",\n  \"switchType\": \"Tactile\",\n  \"switchHousing\": \"Nylon\",\n  \"switchStem\": \"POM\",\n  \"springWeight\": 62,\n  \"isLubed\": true,\n  \"isFilmed\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Preset by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test('Returns the preset we just made', () => pm.expect(pm.response.json().data.id).to.eql(Number(pm.collectionVariables.get('preset_id'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/presets/{{preset_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "presets",
+                "{{preset_id}}"
+              ]
+            },
+            "description": "Gets one preset by its id. Only works for your own presets (someone else's gives 403)."
           },
           "response": []
         },
@@ -700,6 +749,694 @@
               ]
             },
             "description": "Deleting it again should give 404 because it's already gone."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4 · Parts Catalog",
+      "description": "The parts store. These are public, so no token is needed. You can filter with ?category= (PCB, SWITCH, KEYCAP, CASE) and ?search=.",
+      "item": [
+        {
+          "name": "List All Parts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const parts = pm.response.json().data;",
+                  "pm.test('Returns a list of parts', () => pm.expect(parts).to.be.an('array').that.is.not.empty);",
+                  "pm.test('Each part has a price and stock', () => { pm.expect(parts[0].price).to.be.a('number'); pm.expect(parts[0].stock).to.be.a('number'); });",
+                  "const pcb = parts.find(p => p.category === 'PCB');",
+                  "pm.collectionVariables.set('part_id', pcb.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/parts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "parts"
+              ]
+            },
+            "description": "Gets every part in the catalog. Saves the first PCB's id for the next requests.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter by Category (SWITCH)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const parts = pm.response.json().data;",
+                  "pm.test('Only switches come back', () => parts.forEach(p => pm.expect(p.category).to.eql('SWITCH')));",
+                  "pm.collectionVariables.set('switch_part_id', parts[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/parts?category=SWITCH",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "parts"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "SWITCH"
+                }
+              ]
+            },
+            "description": "Only shows switches. The category is not case sensitive (switch works too).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Parts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test('Finds the walnut case', () => pm.expect(pm.response.json().data.map(p => p.name).join(' ')).to.include('Walnut'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/parts?search=walnut",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "parts"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "walnut"
+                }
+              ]
+            },
+            "description": "Searches the name, brand and description.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Part by id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const p = pm.response.json().data;",
+                  "pm.test('Has parsed specs', () => pm.expect(p.specs).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/parts/{{part_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "parts",
+                "{{part_id}}"
+              ]
+            },
+            "description": "One part with all its details. specsJson is also sent back already parsed as specs.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Filter with bad category → 400 (Zod)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Says which field is wrong', () => pm.expect(pm.response.json().errors[0].field).to.eql('category'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/parts?category=MOUSE",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "parts"
+              ],
+              "query": [
+                {
+                  "key": "category",
+                  "value": "MOUSE"
+                }
+              ]
+            },
+            "description": "Zod checks the query too. An unknown category gets a 400.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get part that doesn't exist → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/parts/99999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "parts",
+                "99999"
+              ]
+            },
+            "description": "A part id that isn't in the database.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5 · Cart",
+      "description": "billy's shopping cart. Every cart request needs the login token, and every one sends back the whole updated cart with the total price.",
+      "item": [
+        {
+          "name": "Get My Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const d = pm.response.json().data;",
+                  "pm.test('Has items, count and total', () => { pm.expect(d.items).to.be.an('array'); pm.expect(d.totalPrice).to.be.a('number'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "Shows what's in billy's cart right now."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Part to Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200/201 added', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const d = pm.response.json().data;",
+                  "const item = d.items.find(i => i.partId === Number(pm.collectionVariables.get('part_id')));",
+                  "pm.test('The part is in the cart', () => pm.expect(item).to.exist);",
+                  "pm.collectionVariables.set('cart_item_id', item.id);",
+                  "pm.collectionVariables.set('cart_qty', item.quantity);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "Adds 1 of the PCB from the catalog. Saves the cart item id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partId\": {{part_id}},\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add Same Part Again (quantity goes up)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const d = pm.response.json().data;",
+                  "const item = d.items.find(i => i.id === Number(pm.collectionVariables.get('cart_item_id')));",
+                  "pm.test('Quantity went up by 2, no duplicate row', () => pm.expect(item.quantity).to.eql(Number(pm.collectionVariables.get('cart_qty')) + 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "Adding a part that's already in the cart adds to the quantity instead of making a second row.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partId\": {{part_id}},\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add a Switch Pack",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200/201 added', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test('Cart has at least 2 different parts', () => pm.expect(pm.response.json().data.items.length).to.be.at.least(2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "Adds a second kind of part so the checkout has more than one line.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partId\": {{switch_part_id}},\n  \"quantity\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Change Quantity",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const d = pm.response.json().data;",
+                  "const item = d.items.find(i => i.id === Number(pm.collectionVariables.get('cart_item_id')));",
+                  "pm.test('Quantity is now 1', () => pm.expect(item.quantity).to.eql(1));",
+                  "pm.test('lineTotal = price × quantity', () => pm.expect(item.lineTotal).to.eql(item.part.price));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cart/{{cart_item_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart",
+                "{{cart_item_id}}"
+              ]
+            },
+            "description": "Sets the quantity to an exact number. Sending 0 removes the item.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Add with bad data → 400 (Zod)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Lists the wrong fields', () => pm.expect(pm.response.json().errors.length).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "partId must be a number and quantity at least 1.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"partId\": \"abc\",\n  \"quantity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Cart without token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart"
+              ]
+            },
+            "description": "The cart belongs to a user, so no token = 401.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Other user changes billy's cart item → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/cart/{{cart_item_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart",
+                "{{cart_item_id}}"
+              ]
+            },
+            "description": "Uses the token of the account from the Register request. You can't touch someone else's cart.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{other_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove Item from Cart",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "pm.test('The item is gone', () => pm.expect(pm.response.json().data.items.find(i => i.id === Number(pm.collectionVariables.get('cart_item_id')))).to.not.exist);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cart/{{cart_item_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart",
+                "{{cart_item_id}}"
+              ]
+            },
+            "description": "Removes the PCB from the cart."
+          },
+          "response": []
+        },
+        {
+          "name": "Checkout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Envelope: success = true', () => pm.expect(pm.response.json().success).to.eql(true));",
+                  "const r = pm.response.json().data;",
+                  "pm.test('Gives back a receipt', () => { pm.expect(r.orderId).to.match(/^KC-/); pm.expect(r.totalPaid).to.be.above(0); pm.expect(r.itemsCount).to.be.above(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cart/checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart",
+                "checkout"
+              ]
+            },
+            "description": "Pretend checkout (no payment). Lowers the stock, empties the cart and returns a receipt with an order id."
+          },
+          "response": []
+        },
+        {
+          "name": "Checkout with empty cart → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Says the cart is empty', () => pm.expect(pm.response.json().message).to.include('empty'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/cart/checkout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "cart",
+                "checkout"
+              ]
+            },
+            "description": "The cart was just emptied by the checkout, so there's nothing to buy."
           },
           "response": []
         }

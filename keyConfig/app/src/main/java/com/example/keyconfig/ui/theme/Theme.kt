@@ -10,7 +10,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Studio design tokens. */
 object KC {
     val Obsidian = Color(0xFF070A10)
     val ObsidianHi = Color(0xFF0C111B)

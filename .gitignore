@@ -22,3 +22,6 @@ node_modules/
 .env
 *.db
 *.db-journal
+
+# TypeScript build output
+backend/dist/

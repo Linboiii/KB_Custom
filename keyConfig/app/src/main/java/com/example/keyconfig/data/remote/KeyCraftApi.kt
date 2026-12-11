@@ -4,13 +4,13 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
-/** Retrofit service for the KeyCraft backend (paths are relative to ApiClient.BASE_URL). */
 interface KeyCraftApi {
-
     @POST("auth/register")
     suspend fun register(@Body body: RegisterRequest): Response<ApiEnvelope<AuthData>>
 
@@ -23,6 +23,9 @@ interface KeyCraftApi {
     @GET("presets")
     suspend fun getPresets(): Response<ApiEnvelope<List<PresetDto>>>
 
+    @GET("presets/{id}")
+    suspend fun getPreset(@Path("id") id: Int): Response<ApiEnvelope<PresetDto>>
+
     @POST("presets")
     suspend fun createPreset(@Body body: PresetRequest): Response<ApiEnvelope<PresetDto>>
 
@@ -31,4 +34,28 @@ interface KeyCraftApi {
 
     @DELETE("presets/{id}")
     suspend fun deletePreset(@Path("id") id: Int): Response<ApiEnvelope<DeletedData>>
+
+    @GET("parts")
+    suspend fun getParts(
+        @Query("category") category: String? = null,
+        @Query("search") search: String? = null
+    ): Response<ApiEnvelope<List<PartDto>>>
+
+    @GET("parts/{id}")
+    suspend fun getPart(@Path("id") id: Int): Response<ApiEnvelope<PartDto>>
+
+    @GET("cart")
+    suspend fun getCart(): Response<ApiEnvelope<CartDto>>
+
+    @POST("cart")
+    suspend fun addToCart(@Body body: AddToCartRequest): Response<ApiEnvelope<CartDto>>
+
+    @PATCH("cart/{itemId}")
+    suspend fun updateCartItem(@Path("itemId") itemId: Int, @Body body: UpdateCartRequest): Response<ApiEnvelope<CartDto>>
+
+    @DELETE("cart/{itemId}")
+    suspend fun removeCartItem(@Path("itemId") itemId: Int): Response<ApiEnvelope<CartDto>>
+
+    @POST("cart/checkout")
+    suspend fun checkout(): Response<ApiEnvelope<ReceiptDto>>
 }

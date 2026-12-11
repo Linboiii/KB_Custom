@@ -1,17 +1,18 @@
-const { Router } = require("express");
-const validate = require("../middleware/validate");
-const authMiddleware = require("../middleware/auth");
-const {
+import { Router } from "express";
+import validate from "../middleware/validate";
+import authMiddleware from "../middleware/auth";
+import {
   createPresetSchema,
   updatePresetSchema,
   presetIdParamSchema,
-} = require("../schemas/preset.schema");
-const {
+} from "../schemas/preset.schema";
+import {
   listPresets,
+  getPreset,
   createPreset,
   updatePreset,
   deletePreset,
-} = require("../controllers/preset.controller");
+} from "../controllers/preset.controller";
 
 const router = Router();
 
@@ -19,8 +20,9 @@ const router = Router();
 router.use(authMiddleware);
 
 router.get("/", listPresets);
+router.get("/:id", validate(presetIdParamSchema, "params"), getPreset);
 router.post("/", validate(createPresetSchema), createPreset);
 router.put("/:id", validate(presetIdParamSchema, "params"), validate(updatePresetSchema), updatePreset);
 router.delete("/:id", validate(presetIdParamSchema, "params"), deletePreset);
 
-module.exports = router;
+export default router;

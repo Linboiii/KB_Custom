@@ -158,7 +158,6 @@ private fun AuthScaffold(badge: String, title: String, subtitle: String, content
     }
 }
 
-/** A single glowing sculpted keycap with a pulsing RGB halo. */
 @Composable
 private fun KeycapEmblem() {
     val t = rememberInfiniteTransition(label = "emblem")
@@ -172,14 +171,11 @@ private fun KeycapEmblem() {
             val cap = size.minDimension * 0.56f
             val tl = Offset((size.width - cap) / 2, (size.height - cap) / 2)
             val r = CornerRadius(cap * 0.16f)
-            // plate well + shadow
             drawRoundRect(Color(0xFF05070B), topLeft = tl - Offset(6.dp.toPx(), 6.dp.toPx()),
                 size = Size(cap + 12.dp.toPx(), cap + 12.dp.toPx()), cornerRadius = CornerRadius(cap * 0.2f))
             drawRoundRect(Color.Black.copy(alpha = 0.6f), topLeft = tl + Offset(0f, 4.dp.toPx()), size = Size(cap, cap), cornerRadius = r)
-            // skirt
             drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF1E2A3E), Color(0xFF0F1622)), startY = tl.y, endY = tl.y + cap),
                 topLeft = tl, size = Size(cap, cap), cornerRadius = r)
-            // dish
             val inset = cap * 0.08f
             val face = Size(cap - inset * 2, cap - inset * 2.6f)
             val ftl = tl + Offset(inset, inset * 0.6f)
@@ -189,7 +185,6 @@ private fun KeycapEmblem() {
                 Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.Transparent), startY = ftl.y, endY = ftl.y + face.height * 0.6f),
                 topLeft = ftl, size = face, cornerRadius = CornerRadius(cap * 0.12f), style = Stroke(1.dp.toPx())
             )
-            // under-cap LED bleed
             drawRoundRect(
                 Brush.horizontalGradient(listOf(KC.Cyan.copy(alpha = pulse), KC.Magenta.copy(alpha = pulse))),
                 topLeft = Offset(tl.x + cap * 0.18f, tl.y + cap + 1.dp.toPx()), size = Size(cap * 0.64f, 2.dp.toPx()),

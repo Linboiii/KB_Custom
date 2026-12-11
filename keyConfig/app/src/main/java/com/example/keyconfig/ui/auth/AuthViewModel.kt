@@ -10,28 +10,20 @@ import com.example.keyconfig.data.KeyCraftRepository
 import com.example.keyconfig.data.remote.ApiResult
 import kotlinx.coroutines.launch
 
-/**
- * Shared by Login and Register. On success the repository saves the token to DataStore,
- * and the app's session flow moves to the Saved Builds screen on its own.
- */
 class AuthViewModel(private val repository: KeyCraftRepository) : ViewModel() {
-
     var name by mutableStateOf(""); private set
     var email by mutableStateOf(""); private set
     var password by mutableStateOf(""); private set
     var loading by mutableStateOf(false); private set
 
-    /** Field -> message, from client checks or the backend's Zod errors. */
     var fieldErrors by mutableStateOf<Map<String, String>>(emptyMap()); private set
 
-    /** General error shown above the button (wrong password, no connection, ...). */
     var error by mutableStateOf<String?>(null); private set
 
     fun onName(v: String) { name = v; clear("name") }
     fun onEmail(v: String) { email = v; clear("email") }
     fun onPassword(v: String) { password = v; clear("password") }
 
-    /** Called when switching between Login and Register: keep name/email, clear password and errors. */
     fun onSwitchScreen() { password = ""; fieldErrors = emptyMap(); error = null }
 
     fun login() {
@@ -63,7 +55,6 @@ class AuthViewModel(private val repository: KeyCraftRepository) : ViewModel() {
                 is ApiResult.Success -> password = ""
                 is ApiResult.Failure -> {
                     fieldErrors = r.error.fieldErrors
-                    // Show the general message only when no field explains the problem
                     error = if (r.error.fieldErrors.isEmpty()) r.error.message else null
                 }
             }

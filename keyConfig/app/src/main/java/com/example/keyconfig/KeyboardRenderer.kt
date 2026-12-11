@@ -16,10 +16,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 
-/**
- * Board layout in pixels. Around the keys there is a switch-plate rim, a CNC bezel
- * (taller at the top for the badge + LED bar) and an outer margin for the case shadow/underglow.
- */
 class BoardGeometry(val keys: List<KeyDef>, widthPx: Float) {
     private val keysW = keys.maxOf { it.x + it.w }
     private val rows = keys.maxOf { it.y } + 1f
@@ -54,7 +50,6 @@ class BoardGeometry(val keys: List<KeyDef>, widthPx: Float) {
     }
 }
 
-/** What to draw: colors, per-key paint, lighting and case finish. */
 data class RenderStyle(
     val colorway: Colorway,
     val keyColors: Map<String, Int>,
@@ -72,10 +67,6 @@ private fun Int.darken(f: Float) = ColorUtils.blendARGB(this, Color.BLACK, f.coe
 private fun Int.withAlpha(a: Int) = Color.argb(a.coerceIn(0, 255), Color.red(this), Color.green(this), Color.blue(this))
 private fun Int.opaque() = this or (0xFF shl 24)
 
-/**
- * Lighting color for one point on the board. The alpha channel is the light intensity (0 = off).
- * xn / yn = position on the board, 0..1. phase loops 0..1.
- */
 private fun glow(mode: RgbMode, base: Int, xn: Float, yn: Float, phase: Float, brightness: Float): Int {
     val level = when (mode) {
         RgbMode.OFF -> 0f
@@ -101,7 +92,6 @@ fun baseColorOf(k: KeyDef, style: RenderStyle): Int = style.keyColors[k.id] ?: w
     KeyType.ACCENT -> style.colorway.accents
 }
 
-/** Top / bottom gradient colors and specular strength for each case finish. */
 private data class Finish(val top: Int, val bottom: Int, val spec: Int, val brushed: Boolean)
 
 private fun finishOf(style: RenderStyle): Finish = when (style.material) {
@@ -112,12 +102,6 @@ private fun finishOf(style: RenderStyle): Finish = when (style.material) {
     CaseMaterial.POLYCARBONATE -> Finish(0xFFEEF2F6.toInt(), 0xFFCBD3DC.toInt(), 120, false)
 }
 
-/**
- * Draws the whole board.
- * primaryOf / fnOf give the top-left (layer 0) and bottom-right (layer 1) legends; activeLayer brightens one of them.
- * pressedId + pressProgress (0..1, may overshoot) sink that key's top face into its skirt by pressOffsetPx.
- * splashId + splashProgress (0..1) draw an expanding light ripple under a key.
- */
 fun renderKeyboard(
     canvas: Canvas,
     geo: BoardGeometry,
@@ -142,7 +126,6 @@ fun renderKeyboard(
     val finish = finishOf(style)
     fun glowAt(x: Float, y: Float) = glow(style.rgbMode, style.rgbColor, x / geo.width, y / geo.height, phase, style.brightness)
 
-    // ---------- 1. Shadow + ambient underglow beneath the case ----------
     p.maskFilter = BlurMaskFilter(u * 0.32f, BlurMaskFilter.Blur.NORMAL)
     p.color = Color.argb(170, 0, 0, 0)
     canvas.drawRoundRect(RectF(case.left + u * 0.15f, case.top + u * 0.3f, case.right - u * 0.15f, case.bottom + u * 0.2f), caseR, caseR, p)
@@ -157,9 +140,7 @@ fun renderKeyboard(
     }
     p.maskFilter = null
 
-    // ---------- 2. CNC case body ----------
     if (style.material == CaseMaterial.POLYCARBONATE) {
-        // Light travels through frosted PC: paint the glow first, then a milky layer on top.
         if (rgbOn) {
             val samples = IntArray(7) { i -> glowAt(case.left + case.width() * i / 6f, case.centerY()).let { it.withAlpha(Color.alpha(it)) } }
             p.shader = LinearGradient(case.left, 0f, case.right, 0f, samples, null, Shader.TileMode.CLAMP)
@@ -173,7 +154,6 @@ fun renderKeyboard(
     }
     p.shader = null
 
-    // Surface texture: brushed metal or carbon weave
     canvas.save()
     canvas.clipRect(case)
     p.strokeWidth = max(1f, u * 0.012f)
@@ -197,7 +177,6 @@ fun renderKeyboard(
     }
     canvas.restore()
 
-    // Specular edge + chamfered top corners, darker bottom lip
     p.style = Paint.Style.STROKE
     p.strokeWidth = max(1.5f, u * 0.035f)
     val edge = RectF(case.left + p.strokeWidth, case.top + p.strokeWidth, case.right - p.strokeWidth, case.bottom - p.strokeWidth)
@@ -218,7 +197,6 @@ fun renderKeyboard(
     canvas.restore()
     p.style = Paint.Style.FILL
 
-    // ---------- 3. Recessed switch plate bed ----------
     val plate = geo.plateRect
     val plateR = u * 0.2f
     p.color = PLATE_COLOR
@@ -240,10 +218,8 @@ fun renderKeyboard(
     canvas.restore()
     p.style = Paint.Style.FILL
 
-    // ---------- 4. Engraved badge + status LED bar in the top bezel ----------
     drawBadgeAndLeds(canvas, geo, style, finish, capsLock, activeLayer, rgbOn, glowAt(plate.right, case.top))
 
-    // ---------- 5. Per-key backlight halos + press splash (on the plate, under the caps) ----------
     for (k in geo.keys) {
         val r = geo.rect(k)
         val rgb = glowAt(r.centerX(), r.centerY())
@@ -275,7 +251,6 @@ fun renderKeyboard(
     }
     p.shader = null
 
-    // ---------- 6. Sculpted keycaps ----------
     val primaryText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT; typeface = Typeface.DEFAULT_BOLD }
     val fnText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.RIGHT }
 
@@ -288,16 +263,13 @@ fun renderKeyboard(
         val rgb = glowAt(r.centerX(), r.centerY())
         val lit = Color.alpha(rgb)
 
-        // Drop shadow under the skirt
         p.color = Color.argb(150, 0, 0, 0)
         canvas.drawRoundRect(RectF(skirt.left, skirt.top + u * 0.05f, skirt.right, skirt.bottom + u * 0.05f), rad, rad, p)
 
-        // Skirt / base wall
         p.shader = LinearGradient(0f, skirt.top, 0f, skirt.bottom, base.darken(0.24f), base.darken(0.42f), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(skirt, rad, rad, p)
         p.shader = null
 
-        // Top dish / finger face, inset like a real keycap seen from above (more wall at the bottom)
         var face = RectF(skirt.left + u * 0.075f, skirt.top + u * 0.04f, skirt.right - u * 0.075f, skirt.bottom - u * 0.13f)
         val press = if (k.id == pressedId) pressProgress else 0f
         if (press != 0f) {
@@ -311,13 +283,11 @@ fun renderKeyboard(
         val faceR = rad * 0.85f
         p.shader = LinearGradient(0f, face.top, 0f, face.bottom, faceBase.lighten(0.13f), faceBase.darken(0.05f), Shader.TileMode.CLAMP)
         canvas.drawRoundRect(face, faceR, faceR, p)
-        // Concave dish
         p.shader = RadialGradient(
             face.centerX(), face.centerY() + face.height() * 0.12f, max(face.width(), face.height()) * 0.62f,
             intArrayOf(0x00000000, 0x00000000, 0x1F000000), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP
         )
         canvas.drawRoundRect(face, faceR, faceR, p)
-        // Inner rim specular highlight (top edge)
         p.style = Paint.Style.STROKE
         p.strokeWidth = max(1f, u * 0.024f)
         p.shader = LinearGradient(0f, face.top, 0f, face.top + face.height() * 0.55f, Color.WHITE.withAlpha(90), Color.WHITE.withAlpha(0), Shader.TileMode.CLAMP)
@@ -325,7 +295,6 @@ fun renderKeyboard(
         p.shader = null
         p.style = Paint.Style.FILL
 
-        // Double-shot legends
         val lightCap = ColorUtils.calculateLuminance(base) > 0.5
         val legend = if (lightCap) 0xFF15171C.toInt() else 0xFFF2F4F8.toInt()
         val inset = face.height() * 0.13f
@@ -373,7 +342,6 @@ private fun drawBadgeAndLeds(
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     val darkCase = ColorUtils.calculateLuminance(ColorUtils.blendARGB(finish.top, finish.bottom, 0.5f)) < 0.45
 
-    // Engraved badge: dark cut + light lower lip
     val badge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         textSize = u * 0.2f
@@ -386,7 +354,6 @@ private fun drawBadgeAndLeds(
     badge.color = if (darkCase) Color.BLACK.withAlpha(150) else Color.BLACK.withAlpha(95)
     canvas.drawText(label, plate.left + u * 0.05f, by, badge)
 
-    // Recessed LED slot
     val slotW = u * 2.5f
     val slotH = u * 0.36f
     val slot = RectF(plate.right - slotW, midY - slotH / 2, plate.right, midY + slotH / 2)

@@ -26,6 +26,7 @@ model User {
   password  String
   createdAt DateTime @default(now())
   presets   Preset[]
+  cartItems CartItem[]
 }
 
 model Preset {
@@ -40,9 +41,43 @@ model Preset {
   rgbMode           String   // "OFF" | "SOLID" | "BREATHING" | "RAINBOW_WAVE" | "PULSING"
   rgbBrightness     Float    // 0.0 – 1.0
   customKeycapsJson String   // JSON string: per-key colors + remapped legends
+  // Switch Lab
+  switchType        String   @default("Linear")        // "Linear" | "Tactile" | "Clicky"
+  switchHousing     String   @default("Polycarbonate") // "Polycarbonate" | "Nylon" | "POM" | "UHMWPE"
+  switchStem        String   @default("POM")           // "POM" | "Nylon" | "UHMWPE" | "LY"
+  springWeight      Int      @default(55)              // grams, 35 – 80
+  isLubed           Boolean  @default(true)
+  isFilmed          Boolean  @default(false)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model Part {
+  id          Int        @id @default(autoincrement())
+  name        String
+  brand       String
+  category    String     // "PCB" | "SWITCH" | "KEYCAP" | "CASE"
+  price       Float      // USD
+  stock       Int
+  badge       String?    // e.g. "NEW", "BEST SELLER"
+  description String
+  specsJson   String     // JSON object of specs, e.g. {"layout":"65%","hotswap":true}
+  accentHex   String     // color used for the product card
+  cartItems   CartItem[]
+
+  @@index([category])
+}
+
+model CartItem {
+  id       Int  @id @default(autoincrement())
+  userId   Int
+  partId   Int
+  quantity Int  @default(1)
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  part     Part @relation(fields: [partId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, partId]) // one row per part per user; adding again increases quantity
 }

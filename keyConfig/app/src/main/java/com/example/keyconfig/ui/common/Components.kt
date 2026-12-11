@@ -69,9 +69,6 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-// ---------------------------------------------------------------- panels & labels
-
-/** Elevated glass panel: #111827 at 85% with a hairline border. */
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
@@ -91,7 +88,6 @@ fun GlassPanel(
     )
 }
 
-/** Small uppercase monospace label, optionally with something on the right. */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -102,7 +98,6 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier, trailing: (@Compos
     }
 }
 
-/** Monospace technical badge (hex codes, dimensions, layout codes). */
 @Composable
 fun MonoBadge(text: String, modifier: Modifier = Modifier, color: Color = KC.TextMid, accent: Color? = null) {
     val shape = RoundedCornerShape(6.dp)
@@ -122,7 +117,6 @@ fun MonoBadge(text: String, modifier: Modifier = Modifier, color: Color = KC.Tex
     }
 }
 
-/** Floating translucent pill used on the deskmat HUD. */
 @Composable
 fun HudPill(
     text: String,
@@ -149,9 +143,6 @@ fun HudPill(
     }
 }
 
-// ---------------------------------------------------------------- buttons
-
-/** Primary action: glowing cyan pill. */
 @Composable
 fun GlowButton(
     text: String,
@@ -184,7 +175,6 @@ fun GlowButton(
     }
 }
 
-/** Secondary hardware-style button with hairline border. */
 @Composable
 fun GhostButton(
     text: String,
@@ -208,9 +198,6 @@ fun GhostButton(
     }
 }
 
-// ---------------------------------------------------------------- segmented hardware control
-
-/** Hardware-style segmented control. The active segment lights an LED and lifts. */
 @Composable
 fun HardwareSegmented(
     options: List<String>,
@@ -260,12 +247,6 @@ fun HardwareSegmented(
     }
 }
 
-// ---------------------------------------------------------------- slider
-
-/**
- * Thick hardware fader: recessed groove with tick marks, cyan fill and a machined thumb.
- * Tap or drag anywhere on the track.
- */
 @Composable
 fun HardwareSlider(
     label: String,
@@ -309,16 +290,13 @@ fun HardwareSlider(
             val cy = size.height / 2
             val left = thumbW / 2
             val right = size.width - thumbW / 2
-            // ticks
             for (i in 0..10) {
                 val x = left + (right - left) * i / 10f
                 val h = if (i % 5 == 0) 7.dp.toPx() else 4.dp.toPx()
                 drawLine(Color.White.copy(alpha = 0.12f), Offset(x, cy + grooveH / 2 + 3.dp.toPx()), Offset(x, cy + grooveH / 2 + 3.dp.toPx() + h), strokeWidth = 1.dp.toPx())
             }
-            // groove
             drawRoundRect(Color(0xFF04060A), topLeft = Offset(left, cy - grooveH / 2), size = Size(right - left, grooveH), cornerRadius = CornerRadius(grooveH / 2))
             drawRoundRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(left, cy - grooveH / 2), size = Size(right - left, grooveH / 2), cornerRadius = CornerRadius(grooveH / 2))
-            // fill
             val tx = left + (right - left) * fraction
             if (tx > left) {
                 drawRoundRect(
@@ -327,7 +305,6 @@ fun HardwareSlider(
                 )
                 drawCircle(accent.copy(alpha = 0.25f), radius = grooveH * 1.4f, center = Offset(tx, cy))
             }
-            // thumb
             val th = 30.dp.toPx()
             drawRoundRect(Color.Black.copy(alpha = 0.5f), topLeft = Offset(tx - thumbW / 2, cy - th / 2 + 3f), size = Size(thumbW, th), cornerRadius = CornerRadius(6.dp.toPx()))
             drawRoundRect(
@@ -343,9 +320,6 @@ fun HardwareSlider(
     }
 }
 
-// ---------------------------------------------------------------- color
-
-/** Circular keycap-style color swatch with a top highlight. */
 @Composable
 fun KeycapSwatch(color: Int, selected: Boolean, onClick: () -> Unit, size: Dp = 36.dp) {
     Box(
@@ -371,7 +345,6 @@ fun KeycapSwatch(color: Int, selected: Boolean, onClick: () -> Unit, size: Dp = 
     )
 }
 
-/** Row of keycap swatches plus a rainbow "+" that opens the full picker. */
 @Composable
 fun SwatchRow(colors: List<Int>, selected: Int?, onPick: (Int) -> Unit, enabled: Boolean = true) {
     var showPicker by remember { mutableStateOf(false) }
@@ -402,7 +375,6 @@ fun SwatchRow(colors: List<Int>, selected: Int?, onPick: (Int) -> Unit, enabled:
     }
 }
 
-/** Hue ring for RGB light color. Tap or drag around the ring; the center shows the current color. */
 @Composable
 fun ColorWheel(color: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, size: Dp = 128.dp) {
     val onPickLatest by rememberUpdatedState(onPick)
@@ -431,11 +403,9 @@ fun ColorWheel(color: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier,
         val r = min(this.size.width, this.size.height) / 2f - ring / 2f - 4.dp.toPx()
         drawCircle(Color.Black.copy(alpha = 0.5f), radius = r + ring / 2 + 3.dp.toPx())
         drawCircle(Brush.sweepGradient(hues, center), radius = r, style = Stroke(ring))
-        // center: current color as a glowing LED
         drawCircle(Color(color).copy(alpha = 0.25f), radius = r - ring)
         drawCircle(Color(color), radius = (r - ring) * 0.62f)
         drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.55f), Color.Transparent), center = center - Offset(r * 0.15f, r * 0.15f), radius = r * 0.5f), radius = (r - ring) * 0.62f)
-        // knob
         val a = hsv[0] / 180f * PI.toFloat()
         val knob = center + Offset(cos(a) * r, sin(a) * r)
         drawCircle(Color.Black.copy(alpha = 0.5f), radius = ring * 0.62f, center = knob + Offset(0f, 2f))
@@ -444,7 +414,6 @@ fun ColorWheel(color: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier,
     }
 }
 
-/** HSV sliders + hex field. */
 @Composable
 fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val start = remember(initial) { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
@@ -499,8 +468,6 @@ fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit
     )
 }
 
-// ---------------------------------------------------------------- fields
-
 @Composable
 fun studioFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     focusedBorderColor = KC.Cyan,
@@ -513,5 +480,4 @@ fun studioFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
     errorContainerColor = KC.Danger.copy(alpha = 0.06f)
 )
 
-/** Hairline border for cards that need one without a full GlassPanel. */
 val HairlineBorder = BorderStroke(1.dp, KC.Hairline)

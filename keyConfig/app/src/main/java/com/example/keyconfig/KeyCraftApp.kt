@@ -5,7 +5,6 @@ import com.example.keyconfig.data.KeyCraftRepository
 import com.example.keyconfig.data.local.TokenStore
 import com.example.keyconfig.data.remote.ApiClient
 
-/** Builds the app's shared objects once (simple manual dependency injection). */
 class KeyCraftApp : Application() {
     lateinit var repository: KeyCraftRepository
         private set

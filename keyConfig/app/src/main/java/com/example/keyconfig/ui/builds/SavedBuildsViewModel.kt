@@ -13,10 +13,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class SavedBuildsViewModel(private val repository: KeyCraftRepository) : ViewModel() {
-
     var presets by mutableStateOf<List<PresetDto>>(emptyList()); private set
     var loading by mutableStateOf(false); private set
-    /** Full-screen error, only when there's nothing to show yet. */
     var loadError by mutableStateOf<String?>(null); private set
     var hasLoaded by mutableStateOf(false); private set
     var deletingId by mutableStateOf<Int?>(null); private set

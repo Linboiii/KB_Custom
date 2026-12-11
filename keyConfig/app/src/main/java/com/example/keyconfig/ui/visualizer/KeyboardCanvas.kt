@@ -33,22 +33,13 @@ import com.example.keyconfig.RgbMode
 import com.example.keyconfig.renderKeyboard
 import kotlinx.coroutines.launch
 
-/** Minimum width of a 1u key in dp, so 60%–75% fit a phone and TKL/100% scroll. */
 const val MIN_KEY_DP = 20f
 
-/** Width a board needs at zoom 1×: at least the available width, at least MIN_KEY_DP per unit. */
 fun boardWidthFor(keys: List<KeyDef>, available: Dp): Dp {
     val min = (BoardGeometry.widthUnits(keys) * MIN_KEY_DP).dp
     return if (available > min) available else min
 }
 
-/**
- * Interactive 3D keyboard.
- * - Press: the key's top face sinks 3dp into its skirt and shrinks to 96% on a bouncy spring
- *   (dampingRatio 0.5, stiffness 800), and a light ripple splashes out under it.
- * - onKeyTap fires on release (not on a drag/scroll).
- * - rgbSpeed scales the lighting animation (1 = normal).
- */
 @Composable
 fun KeyboardCanvas(
     keys: List<KeyDef>,
@@ -127,7 +118,6 @@ fun KeyboardCanvas(
     }
 }
 
-/** Static preview (saved-builds cards). */
 @Composable
 fun KeyboardThumbnail(keys: List<KeyDef>, style: RenderStyle, primaryOf: (KeyDef) -> String, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().aspectRatio(BoardGeometry.aspect(keys))) {

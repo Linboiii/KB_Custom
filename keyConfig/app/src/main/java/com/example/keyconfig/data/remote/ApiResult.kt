@@ -6,7 +6,6 @@ import retrofit2.Response
 import java.io.IOException
 import java.net.SocketTimeoutException
 
-/** A readable failure. fieldErrors maps a field name ("email") to its Zod message. */
 data class ApiError(
     val status: Int?,
     val message: String,
@@ -14,7 +13,6 @@ data class ApiError(
 ) {
     val isUnauthorized get() = status == 401
 
-    /** One string for snackbars: the main message plus each field message on its own line. */
     fun readable(): String =
         if (fieldErrors.isEmpty()) message
         else fieldErrors.values.joinToString(separator = "\n")
@@ -27,7 +25,6 @@ sealed interface ApiResult<out T> {
 
 private val gson = Gson()
 
-/** Runs a Retrofit call and turns every outcome (2xx, 4xx/5xx, no network) into an ApiResult. */
 suspend fun <T> safeApiCall(call: suspend () -> Response<ApiEnvelope<T>>): ApiResult<T> {
     return try {
         val response = call()
@@ -40,7 +37,6 @@ suspend fun <T> safeApiCall(call: suspend () -> Response<ApiEnvelope<T>>): ApiRe
             ApiResult.Failure(parseError(response))
         }
     } catch (e: SocketTimeoutException) {
-        // "failed to connect" = never reached the server; otherwise it connected but answered too slowly
         if (e.message?.contains("connect", ignoreCase = true) == true) ApiResult.Failure(unreachable())
         else ApiResult.Failure(ApiError(null, "The server took too long to respond. Try again."))
     } catch (e: IOException) {

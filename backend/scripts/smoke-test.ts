@@ -1,11 +1,11 @@
 /**
- * End-to-end check of all 7 endpoints plus the main error cases.
- * Start the server first (npm start), then: npm run smoke
+ * End-to-end check of the auth + preset endpoints plus the main error cases.
+ * Start the server first (npm run dev), then: npm run smoke
  */
 const BASE = process.env.BASE_URL || "http://localhost:3000/api";
 
 let failures = 0;
-function check(label, condition, detail) {
+function check(label: string, condition: boolean, detail?: unknown) {
   console.log(`${condition ? "PASS" : "FAIL"}  ${label}`);
   if (!condition) {
     failures++;
@@ -13,7 +13,11 @@ function check(label, condition, detail) {
   }
 }
 
-async function call(method, path, { body, token } = {}) {
+async function call(
+  method: string,
+  path: string,
+  { body, token }: { body?: unknown; token?: string } = {}
+): Promise<{ status: number; json: any }> {
   const res = await fetch(BASE + path, {
     method,
     headers: {

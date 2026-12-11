@@ -12,14 +12,11 @@ import kotlinx.coroutines.flow.map
 
 private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(name = "keycraft_session")
 
-/** Logged-in user. null token = logged out. */
 data class Session(val token: String?, val userName: String, val userEmail: String) {
     val isLoggedIn get() = !token.isNullOrBlank()
 }
 
-/** Saves the JWT and basic user info in Preferences DataStore. */
 class TokenStore(private val context: Context) {
-
     private object Keys {
         val TOKEN = stringPreferencesKey("token")
         val NAME = stringPreferencesKey("user_name")

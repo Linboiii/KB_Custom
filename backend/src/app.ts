@@ -1,8 +1,10 @@
-const express = require("express");
-const cors = require("cors");
-const authRoutes = require("./routes/auth.routes");
-const presetRoutes = require("./routes/preset.routes");
-const { notFound, errorHandler } = require("./middleware/error");
+import express from "express";
+import cors from "cors";
+import authRoutes from "./routes/auth.routes";
+import presetRoutes from "./routes/preset.routes";
+import partRoutes from "./routes/part.routes";
+import cartRoutes from "./routes/cart.routes";
+import { notFound, errorHandler } from "./middleware/error";
 
 const app = express();
 
@@ -24,8 +26,10 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/presets", presetRoutes);
+app.use("/api/parts", partRoutes);
+app.use("/api/cart", cartRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
 
-module.exports = app;
+export default app;

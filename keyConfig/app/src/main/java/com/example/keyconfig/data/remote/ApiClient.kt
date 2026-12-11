@@ -10,10 +10,6 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
-/**
- * Adds "Authorization: Bearer <token>" to every request when a token is saved in DataStore.
- * Runs on OkHttp's background thread, so reading DataStore with runBlocking is safe here.
- */
 class AuthInterceptor(private val tokenStore: TokenStore) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = runBlocking { tokenStore.currentToken() }
@@ -29,11 +25,6 @@ class AuthInterceptor(private val tokenStore: TokenStore) : Interceptor {
 }
 
 object ApiClient {
-    /**
-     * 10.0.2.2 is the Android emulator's address for your computer's localhost.
-     * On a real phone, use your computer's LAN IP (e.g. http://192.168.1.20:3000/api/)
-     * and add that IP to res/xml/network_security_config.xml.
-     */
     const val BASE_URL = "http://10.0.2.2:3000/api/"
 
     fun create(tokenStore: TokenStore): KeyCraftApi {

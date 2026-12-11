@@ -15,20 +15,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
-/** What tapping a key does. */
 enum class EditTool(val label: String) {
     PRESS("Test"), PAINT("Paint"), REMAP("Remap")
 }
 
-/**
- * State of the visualizer for one build. Created with the preset being opened,
- * or null for a brand-new build.
- */
 class KeyboardViewModel(
     private val repository: KeyCraftRepository,
     initial: PresetDto?
 ) : ViewModel() {
-
     var presetId by mutableStateOf(initial?.id); private set
     var buildName by mutableStateOf("My Build")
     var layoutName by mutableStateOf("65%"); private set
@@ -38,9 +32,7 @@ class KeyboardViewModel(
     var rgbBrightness by mutableFloatStateOf(0.8f); private set
     var rgbSpeed by mutableFloatStateOf(1f); private set
     var caseMaterial by mutableStateOf(CaseMaterial.ANODIZED); private set
-    /** Last key tapped in any mode, shown in the Keymap inspector. */
     var inspectedKey by mutableStateOf<KeyDef?>(null); private set
-    /** Toggled by tapping Caps in Test mode; lights the CAPS LED on the case. */
     var capsLock by mutableStateOf(false); private set
     var layer by mutableIntStateOf(0); private set
     var tool by mutableStateOf(EditTool.PRESS); private set
@@ -48,11 +40,10 @@ class KeyboardViewModel(
     var editingKey by mutableStateOf<KeyDef?>(null); private set
     var saving by mutableStateOf(false); private set
     var hasUnsavedChanges by mutableStateOf(false); private set
+    var switchSpec by mutableStateOf(SwitchSpec()); private set
 
-    /** "<layer>:<keyId>" -> custom legend */
     val keymap = mutableStateMapOf<String, String>()
 
-    /** keyId -> painted ARGB color */
     val keyColors = mutableStateMapOf<String, Int>()
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -69,8 +60,6 @@ class KeyboardViewModel(
         hasUnsavedChanges = false
     }
 
-    // ---------- Legends ----------
-
     private val fnDefaults: Map<String, String> = buildMap {
         "1234567890".forEachIndexed { i, c -> put(c.toString(), "F${i + 1}") }
         put("-", "F11"); put("=", "F12")
@@ -83,11 +72,8 @@ class KeyboardViewModel(
     fun primaryLabel(k: KeyDef): String = keymap["0:${k.id}"] ?: k.label
     fun fnLabel(k: KeyDef): String = keymap["1:${k.id}"] ?: fnDefaults[k.label].orEmpty()
 
-    // ---------- Edits ----------
-
     fun setLayout(name: String) {
         if (name == layoutName || name !in Layouts.names) return
-        // Key ids differ per layout, so per-key edits can't carry over.
         layoutName = name
         keymap.clear()
         keyColors.clear()
@@ -105,6 +91,17 @@ class KeyboardViewModel(
     fun changeMaterial(m: CaseMaterial) { caseMaterial = m; changed() }
     fun changePaintColor(c: Int) { paintColor = c }
     fun changeName(n: String) { buildName = n.take(60); changed() }
+
+    fun changeSwitchType(t: SwitchType) { switchSpec = switchSpec.copy(type = t); changed() }
+    fun changeHousing(h: SwitchHousing) { switchSpec = switchSpec.copy(housing = h); changed() }
+    fun changeStem(s: SwitchStem) { switchSpec = switchSpec.copy(stem = s); changed() }
+    fun changeSpringWeight(grams: Float) {
+        val g = grams.toInt().coerceIn(SwitchSpec.MIN_WEIGHT, SwitchSpec.MAX_WEIGHT)
+        if (g == switchSpec.springWeight) return
+        switchSpec = switchSpec.copy(springWeight = g); changed()
+    }
+    fun changeLubed(on: Boolean) { switchSpec = switchSpec.copy(isLubed = on); changed() }
+    fun changeFilmed(on: Boolean) { switchSpec = switchSpec.copy(isFilmed = on); changed() }
 
     fun applyPreset(p: ColorPreset) {
         colorway = p.colorway
@@ -130,13 +127,11 @@ class KeyboardViewModel(
         ColorTarget.ACCENTS -> colorway.accents
     }
 
-    /** Called by the canvas after a tap on a key. */
     fun onKeyTap(k: KeyDef) {
         inspectedKey = k
         when (tool) {
             EditTool.PRESS -> if (k.label == "Caps") capsLock = !capsLock
             EditTool.PAINT -> {
-                // Tapping with the same color again removes the paint
                 if (keyColors[k.id] == paintColor) keyColors.remove(k.id) else keyColors[k.id] = paintColor
                 changed()
             }
@@ -152,12 +147,10 @@ class KeyboardViewModel(
 
     fun dismissRemap() { editingKey = null }
 
-    /** Opens the remap sheet for a key from the Keymap inspector. */
     fun openRemap(k: KeyDef) { inspectedKey = k; editingKey = k }
 
     fun isRemapped(k: KeyDef) = keymap.containsKey("0:${k.id}") || keymap.containsKey("1:${k.id}")
 
-    /** Saves both legends for a key. Blank or default text removes the override. */
     fun saveLegends(k: KeyDef, primary: String, fn: String) {
         setOverride("0:${k.id}", primary.trim(), k.label)
         setOverride("1:${k.id}", fn.trim(), fnDefaults[k.label].orEmpty())
@@ -176,8 +169,6 @@ class KeyboardViewModel(
         if (value.isEmpty() || value == default) keymap.remove(key) else keymap[key] = value
     }
 
-    // ---------- Cloud save ----------
-
     fun design() = BuildDesign(
         name = buildName,
         layoutName = layoutName,
@@ -188,10 +179,10 @@ class KeyboardViewModel(
         rgbSpeed = rgbSpeed,
         caseMaterial = caseMaterial,
         keyColors = keyColors.toMap(),
-        keymap = keymap.toMap()
+        keymap = keymap.toMap(),
+        switch = switchSpec
     )
 
-    /** POST for a new build, PUT for an existing one. */
     fun saveToCloud() {
         if (saving) return
         if (buildName.isBlank()) {
@@ -226,6 +217,7 @@ class KeyboardViewModel(
         caseMaterial = d.caseMaterial
         keyColors.clear(); keyColors.putAll(d.keyColors)
         keymap.clear(); keymap.putAll(d.keymap)
+        switchSpec = d.switch
     }
 
     private fun changed() { hasUnsavedChanges = true }

@@ -1,11 +1,12 @@
-const jwt = require("jsonwebtoken");
-const prisma = require("../lib/prisma");
+import type { Request, Response, NextFunction } from "express";
+import jwt, { type JwtPayload } from "jsonwebtoken";
+import prisma from "../lib/prisma";
 
 /**
  * Requires "Authorization: Bearer <token>".
  * Sets req.user = { id, name, email, createdAt } for the logged-in user.
  */
-async function authMiddleware(req, res, next) {
+export default async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization || "";
   const [scheme, token] = header.split(" ");
 
@@ -16,12 +17,12 @@ async function authMiddleware(req, res, next) {
     });
   }
 
-  let payload;
+  let payload: JwtPayload;
   try {
-    payload = jwt.verify(token, process.env.JWT_SECRET);
+    payload = jwt.verify(token, process.env.JWT_SECRET as string) as JwtPayload;
   } catch (err) {
     const message =
-      err.name === "TokenExpiredError" ? "Session expired, please log in again" : "Invalid token";
+      err instanceof jwt.TokenExpiredError ? "Session expired, please log in again" : "Invalid token";
     return res.status(401).json({ success: false, message });
   }
 
@@ -37,5 +38,3 @@ async function authMiddleware(req, res, next) {
   req.user = user;
   return next();
 }
-
-module.exports = authMiddleware;

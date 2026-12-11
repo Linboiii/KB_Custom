@@ -34,13 +34,14 @@ import com.example.keyconfig.ui.auth.LoginScreen
 import com.example.keyconfig.ui.auth.RegisterScreen
 import com.example.keyconfig.ui.builds.SavedBuildsScreen
 import com.example.keyconfig.ui.builds.SavedBuildsViewModel
+import com.example.keyconfig.ui.shop.CatalogScreen
+import com.example.keyconfig.ui.shop.CatalogViewModel
 import com.example.keyconfig.ui.theme.KeyCraftTheme
 import com.example.keyconfig.ui.visualizer.MainConfiguratorScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // App is always dark, so ask for light status/nav bar icons
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -50,11 +51,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/**
- * Logged out  -> Login / Register.
- * Logged in   -> Saved Builds <-> Visualizer.
- * Logging out (or a 401 from the server) clears the token, which flips back to Login.
- */
 @Composable
 fun KeyCraftRoot(repository: KeyCraftRepository) {
     val app: AppViewModel = viewModel()
@@ -86,8 +82,14 @@ fun KeyCraftRoot(repository: KeyCraftRepository) {
                         vm = builds,
                         userName = current.userName,
                         onOpen = { app.openVisualizer(it) },
-                        onCreate = { app.openVisualizer(null) }
+                        onCreate = { app.openVisualizer(null) },
+                        onShop = { app.openShop() }
                     )
+
+                    Screen.Shop -> {
+                        val catalog: CatalogViewModel = viewModel(factory = ViewModelFactories.catalog(repository))
+                        CatalogScreen(catalog, onBack = { app.backToBuilds() })
+                    }
 
                     is Screen.Visualizer -> {
                         val keyboard: KeyboardViewModel = viewModel(
@@ -102,11 +104,6 @@ fun KeyCraftRoot(repository: KeyCraftRepository) {
     }
 }
 
-/**
- * Android 17+ blocks apps targeting SDK 37 from reaching local-network addresses
- * (like the emulator host 10.0.2.2 or a LAN IP) unless ACCESS_LOCAL_NETWORK is granted.
- * Asks once at startup. If denied, API calls fail with a message explaining why.
- */
 @Composable
 private fun RequestLocalNetworkAccess() {
     if (Build.VERSION.SDK_INT < 37) return

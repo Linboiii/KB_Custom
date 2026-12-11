@@ -2,7 +2,6 @@ package com.example.keyconfig
 
 enum class KeyType { ALPHA, MOD, ACCENT }
 
-/** Names match the backend's rgbMode values exactly. */
 enum class RgbMode(val label: String) {
     OFF("Off"), SOLID("Solid"), BREATHING("Breathing"), RAINBOW_WAVE("Rainbow Wave"), PULSING("Pulsing");
 
@@ -11,7 +10,6 @@ enum class RgbMode(val label: String) {
     }
 }
 
-/** Case finish. Anodized uses the colorway's case color; the others have fixed looks. */
 enum class CaseMaterial(val label: String, val code: String) {
     ANODIZED("Anodized Aluminum", "AL-6063"),
     POLYCARBONATE("Frosted Polycarbonate", "PC-FROST"),
@@ -26,7 +24,6 @@ enum class CaseMaterial(val label: String, val code: String) {
 
 enum class ColorTarget(val label: String) { ALPHAS("Alphas"), MODS("Modifiers"), ACCENTS("Accents"), CASE("Case") }
 
-/** Satu keycap pada grid. x, y, w dalam satuan "u" (1u = keycap standar). */
 data class KeyDef(
     val id: String,
     val label: String,
@@ -36,10 +33,8 @@ data class KeyDef(
     val type: KeyType
 )
 
-/** Warna ARGB (Int). Warna legend dipilih otomatis berdasarkan kontras. */
 data class Colorway(val case: Int, val alphas: Int, val mods: Int, val accents: Int)
 
-/** Built-in colorway preset (not the same as a cloud-saved build). */
 data class ColorPreset(val name: String, val colorway: Colorway, val rgbColor: Int)
 
 object Presets {
@@ -62,7 +57,6 @@ object Layouts {
     private val cache = mutableMapOf<String, List<KeyDef>>()
     fun get(name: String): List<KeyDef> = cache.getOrPut(name) { build(rowsOf(name)) }
 
-    // ---------- Definisi baris (format: "Label" atau "Label:lebar", "_:lebar" = jarak kosong) ----------
     private const val NUM = "1 2 3 4 5 6 7 8 9 0 - = Bksp:2"
     private const val TAB = "Tab:1.5 Q W E R T Y U I O P [ ] \\:1.5"
     private const val CAPS = "Caps:1.75 A S D F G H J K L ; ' Enter:2.25"

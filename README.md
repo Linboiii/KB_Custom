@@ -4,7 +4,7 @@ KeyCraft is my custom mechanical keyboard configurator. You can design a keyboar
 
 The project has 2 parts:
 
-- `backend/` is the REST API. Node.js, Express, Zod for validation, Prisma with SQLite, and JWT for login.
+- `backend/` is the REST API. Node.js, Express written in TypeScript, Zod for validation, Prisma with SQLite, and JWT for login.
 - `keyConfig/` is the Android app. Kotlin with Jetpack Compose, MVVM, Retrofit and DataStore.
 
 ## How to run
@@ -17,8 +17,9 @@ You need Node.js 18 or newer.
 cd backend
 npm install
 cp .env.example .env
-npx prisma migrate dev --name init
-npm start
+npx prisma migrate dev
+npm run db:seed
+npm run dev
 ```
 
 If it works you'll see the server running on `http://localhost:3000`. More details about the API are in [backend/README.md](backend/README.md).

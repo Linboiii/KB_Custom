@@ -4,19 +4,6 @@ import com.example.keyconfig.data.remote.PresetDto
 import com.example.keyconfig.data.remote.PresetRequest
 import org.json.JSONObject
 
-/**
- * Everything that makes up one keyboard build. Converts to/from the backend's Preset.
- *
- * customKeycapsJson format:
- * {
- *   "version": 1,
- *   "rgbColor": "#05D9E8",
- *   "caseMaterial": "ANODIZED",
- *   "rgbSpeed": 1.0,
- *   "keys": { "r1c2": { "color": "#FF2A6D", "label": "Q", "fnLabel": "F1" } }
- * }
- * Only keys that differ from the default are stored.
- */
 data class BuildDesign(
     val name: String = "My Build",
     val layoutName: String = "65%",
@@ -26,10 +13,9 @@ data class BuildDesign(
     val rgbBrightness: Float = 0.8f,
     val rgbSpeed: Float = 1f,
     val caseMaterial: CaseMaterial = CaseMaterial.ANODIZED,
-    /** keyId -> ARGB color painted on that key */
     val keyColors: Map<String, Int> = emptyMap(),
-    /** "<layer>:<keyId>" -> legend (layer 0 = primary, layer 1 = FN) */
-    val keymap: Map<String, String> = emptyMap()
+    val keymap: Map<String, String> = emptyMap(),
+    val switch: SwitchSpec = SwitchSpec()
 ) {
     fun toRequest() = PresetRequest(
         name = name.trim(),
@@ -40,7 +26,13 @@ data class BuildDesign(
         caseColor = colorway.case.toHex(),
         rgbMode = rgbMode.name,
         rgbBrightness = rgbBrightness.coerceIn(0f, 1f),
-        customKeycapsJson = keycapsJson()
+        customKeycapsJson = keycapsJson(),
+        switchType = switch.type.api,
+        switchHousing = switch.housing.api,
+        switchStem = switch.stem.api,
+        springWeight = switch.springWeight.coerceIn(SwitchSpec.MIN_WEIGHT, SwitchSpec.MAX_WEIGHT),
+        isLubed = switch.isLubed,
+        isFilmed = switch.isFilmed
     )
 
     private fun keycapsJson(): String {
@@ -66,7 +58,6 @@ data class BuildDesign(
         const val MIN_SPEED = 0.25f
         const val MAX_SPEED = 2.5f
 
-        /** Never throws: bad or missing values fall back to defaults. */
         fun fromPreset(p: PresetDto): BuildDesign {
             val d = BuildDesign()
             val json = runCatching { JSONObject(p.customKeycapsJson ?: "{}") }.getOrDefault(JSONObject())
@@ -95,20 +86,19 @@ data class BuildDesign(
                 rgbSpeed = json.optDouble("rgbSpeed", 1.0).toFloat().coerceIn(MIN_SPEED, MAX_SPEED),
                 caseMaterial = CaseMaterial.fromKey(json.optString("caseMaterial")),
                 keyColors = keyColors,
-                keymap = keymap
+                keymap = keymap,
+                switch = SwitchSpec.fromPreset(p)
             )
         }
     }
 }
 
-/** ARGB Int -> "#RRGGBB" (or "#AARRGGBB" when not fully opaque). */
 fun Int.toHex(): String {
     val alpha = (this ushr 24) and 0xFF
     return if (alpha == 0xFF) String.format("#%06X", this and 0xFFFFFF)
     else String.format("#%08X", this)
 }
 
-/** "#RRGGBB" / "#AARRGGBB" -> ARGB Int, or null if invalid. */
 fun parseHex(value: String?): Int? {
     if (value.isNullOrBlank()) return null
     val hex = value.trim().removePrefix("#")

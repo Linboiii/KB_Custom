@@ -75,7 +75,8 @@ fun SavedBuildsScreen(
     vm: SavedBuildsViewModel,
     userName: String,
     onOpen: (PresetDto) -> Unit,
-    onCreate: () -> Unit
+    onCreate: () -> Unit,
+    onShop: () -> Unit
 ) {
     val snackbar = remember { SnackbarHostState() }
     var toDelete by remember { mutableStateOf<PresetDto?>(null) }
@@ -101,7 +102,7 @@ fun SavedBuildsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Header(userName, count = vm.presets.size, onLogout = { confirmLogout = true })
+                    Header(userName, count = vm.presets.size, onShop = onShop, onLogout = { confirmLogout = true })
                 }
                 when {
                     !vm.hasLoaded && vm.loadError == null -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -171,11 +172,13 @@ fun SavedBuildsScreen(
 }
 
 @Composable
-private fun Header(userName: String, count: Int, onLogout: () -> Unit) {
+private fun Header(userName: String, count: Int, onShop: () -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("KEYCRAFT", fontFamily = KC.Mono, fontSize = 12.sp, letterSpacing = 5.sp, color = KC.Cyan)
             Spacer(Modifier.weight(1f))
+            GhostButton("SHOP", onShop, color = KC.Cyan)
+            Spacer(Modifier.width(8.dp))
             GhostButton("LOG OUT", onLogout)
         }
         Spacer(Modifier.height(6.dp))
@@ -251,7 +254,6 @@ private fun BuildCard(preset: PresetDto, deleting: Boolean, onOpen: () -> Unit, 
             .border(1.dp, KC.Hairline, shape)
             .clickable(onClick = onOpen)
     ) {
-        // stage: thumbnail on a mini deskmat
         Box(
             Modifier.fillMaxWidth().height(112.dp)
                 .background(Brush.verticalGradient(listOf(Color(0xFF101725), Color(0xFF080B12))))
@@ -269,7 +271,6 @@ private fun BuildCard(preset: PresetDto, deleting: Boolean, onOpen: () -> Unit, 
                     .background(if (rgbOn) rgbDot else Color.White.copy(alpha = 0.15f))
             )
         }
-        // colorway preview bar
         Row(Modifier.fillMaxWidth().height(5.dp)) {
             listOf(design.colorway.alphas, design.colorway.mods, design.colorway.accents, design.colorway.case).forEach {
                 Box(Modifier.weight(1f).fillMaxSize().background(Color(it)))

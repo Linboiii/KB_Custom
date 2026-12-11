@@ -1,6 +1,6 @@
-const { PrismaClient } = require("@prisma/client");
+import { PrismaClient } from "@prisma/client";
 
 // One shared client for the whole process.
 const prisma = new PrismaClient();
 
-module.exports = prisma;
+export default prisma;

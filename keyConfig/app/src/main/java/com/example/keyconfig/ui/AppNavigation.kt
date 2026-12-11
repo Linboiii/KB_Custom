@@ -12,15 +12,14 @@ import com.example.keyconfig.data.KeyCraftRepository
 import com.example.keyconfig.data.remote.PresetDto
 import com.example.keyconfig.ui.auth.AuthViewModel
 import com.example.keyconfig.ui.builds.SavedBuildsViewModel
+import com.example.keyconfig.ui.shop.CatalogViewModel
 
-/** Screens shown while logged in. */
 sealed interface Screen {
     data object Builds : Screen
-    /** preset = null for a new build. openId makes every visit get a fresh ViewModel. */
     data class Visualizer(val preset: PresetDto?, val openId: Long) : Screen
+    data object Shop : Screen
 }
 
-/** Holds the current screen so it survives rotation. Auth screens depend on the session instead. */
 class AppViewModel : ViewModel() {
     var screen by mutableStateOf<Screen>(Screen.Builds); private set
     var showRegister by mutableStateOf(false); private set
@@ -29,6 +28,7 @@ class AppViewModel : ViewModel() {
 
     fun openVisualizer(preset: PresetDto?) { screen = Screen.Visualizer(preset, nextOpenId++) }
     fun backToBuilds() { screen = Screen.Builds }
+    fun openShop() { screen = Screen.Shop }
     fun showRegister(show: Boolean) { showRegister = show }
     fun onLoggedOut() { screen = Screen.Builds; showRegister = false }
 }
@@ -39,6 +39,9 @@ object ViewModelFactories {
 
     fun builds(repo: KeyCraftRepository): ViewModelProvider.Factory =
         viewModelFactory { initializer { SavedBuildsViewModel(repo) } }
+
+    fun catalog(repo: KeyCraftRepository): ViewModelProvider.Factory =
+        viewModelFactory { initializer { CatalogViewModel(repo) } }
 
     fun keyboard(repo: KeyCraftRepository, preset: PresetDto?): ViewModelProvider.Factory =
         viewModelFactory { initializer { KeyboardViewModel(repo, preset) } }

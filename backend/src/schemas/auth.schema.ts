@@ -1,4 +1,4 @@
-const { z } = require("zod");
+import { z } from "zod";
 
 const email = z
   .string({ error: "Email is required" })
@@ -6,7 +6,7 @@ const email = z
   .toLowerCase()
   .pipe(z.email({ error: "Invalid email address" }));
 
-const registerSchema = z.strictObject({
+export const registerSchema = z.strictObject({
   name: z
     .string({ error: "Name is required" })
     .trim()
@@ -19,9 +19,10 @@ const registerSchema = z.strictObject({
     .max(100, { error: "Password must be at most 100 characters" }),
 });
 
-const loginSchema = z.strictObject({
+export const loginSchema = z.strictObject({
   email,
   password: z.string({ error: "Password is required" }).min(1, { error: "Password is required" }),
 });
 
-module.exports = { registerSchema, loginSchema };
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
