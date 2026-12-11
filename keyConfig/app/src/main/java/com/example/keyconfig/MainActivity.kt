@@ -17,27 +17,24 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.keyconfig.data.KeyCraftRepository
 import com.example.keyconfig.data.local.Session
 import com.example.keyconfig.ui.AppViewModel
-import com.example.keyconfig.ui.Screen
+import com.example.keyconfig.ui.MainScaffold
 import com.example.keyconfig.ui.ViewModelFactories
 import com.example.keyconfig.ui.auth.AuthViewModel
 import com.example.keyconfig.ui.auth.LoginScreen
 import com.example.keyconfig.ui.auth.RegisterScreen
-import com.example.keyconfig.ui.builds.SavedBuildsScreen
-import com.example.keyconfig.ui.builds.SavedBuildsViewModel
-import com.example.keyconfig.ui.shop.CatalogScreen
-import com.example.keyconfig.ui.shop.CatalogViewModel
 import com.example.keyconfig.ui.theme.KeyCraftTheme
-import com.example.keyconfig.ui.visualizer.MainConfiguratorScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,30 +72,8 @@ fun KeyCraftRoot(repository: KeyCraftRepository) {
                 }
             }
 
-            else -> {
-                val builds: SavedBuildsViewModel = viewModel(factory = ViewModelFactories.builds(repository))
-                when (val screen = app.screen) {
-                    Screen.Builds -> SavedBuildsScreen(
-                        vm = builds,
-                        userName = current.userName,
-                        onOpen = { app.openVisualizer(it) },
-                        onCreate = { app.openVisualizer(null) },
-                        onShop = { app.openShop() }
-                    )
-
-                    Screen.Shop -> {
-                        val catalog: CatalogViewModel = viewModel(factory = ViewModelFactories.catalog(repository))
-                        CatalogScreen(catalog, onBack = { app.backToBuilds() })
-                    }
-
-                    is Screen.Visualizer -> {
-                        val keyboard: KeyboardViewModel = viewModel(
-                            key = "visualizer-${screen.openId}",
-                            factory = ViewModelFactories.keyboard(repository, screen.preset)
-                        )
-                        MainConfiguratorScreen(keyboard, onBack = { app.backToBuilds() })
-                    }
-                }
+            else -> CompositionLocalProvider(LocalViewModelStoreOwner provides app.session) {
+                MainScaffold(repository, userName = current.userName)
             }
         }
     }

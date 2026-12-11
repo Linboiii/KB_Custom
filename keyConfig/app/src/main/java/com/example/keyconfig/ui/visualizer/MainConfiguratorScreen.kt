@@ -1,5 +1,13 @@
 package com.example.keyconfig.ui.visualizer
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import com.example.keyconfig.ui.common.studioFieldColors
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -108,7 +116,8 @@ import kotlin.math.sin
 
 private enum class DeckTarget(val label: String) { ALPHAS("Alphas"), MODS("Mods"), ACCENTS("Accents"), BRUSH("Brush") }
 
-private val ZOOM_STEPS = listOf(1f, 1.4f, 1.8f)
+private val ZOOM_STEPS = listOf(1f, 1.4f, 1.8f, 2.4f)
+private const val MAX_ZOOM = 2.6f
 
 private val LED_PALETTE = listOf(
     0xFF05D9E8, 0xFFFF2A6D, 0xFF00FF9C, 0xFFFFB547, 0xFF8E44FF, 0xFFFFFFFF, 0xFF2D7BFF, 0xFFFF5A1F
@@ -118,11 +127,11 @@ private fun EditTool.code() = when (this) { EditTool.PRESS -> "TEST"; EditTool.P
 private fun EditTool.led() = when (this) { EditTool.PRESS -> KC.Cyan; EditTool.PAINT -> KC.Amber; EditTool.REMAP -> KC.Magenta }
 
 @Composable
-fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
+fun MainConfiguratorScreen(vm: KeyboardViewModel, onNewBuild: () -> Unit, onOpenSwitchLab: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var confirmLeave by remember { mutableStateOf(false) }
+    var showSave by remember { mutableStateOf(false) }
     var deckTab by rememberSaveable { mutableIntStateOf(0) }
     var target by rememberSaveable { mutableStateOf(DeckTarget.ALPHAS) }
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
@@ -131,13 +140,10 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
 
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
-    val tryBack = { if (vm.hasUnsavedChanges) confirmLeave = true else onBack() }
-    BackHandler(onBack = tryBack)
-
     Scaffold(
         containerColor = KC.Obsidian,
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { StudioTopBar(vm, onBack = tryBack, onExport = { exportPng(ctx, vm) }) }
+        topBar = { StudioTopBar(vm, onNew = onNewBuild, onExport = { exportPng(ctx, vm) }, onSave = { showSave = true }) }
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             DeskmatStage(
@@ -145,7 +151,9 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
                 zoom = zoom,
                 hScroll = hScroll,
                 vScroll = vScroll,
-                onZoomCycle = { zoom = ZOOM_STEPS[(ZOOM_STEPS.indexOf(zoom).coerceAtLeast(0) + 1) % ZOOM_STEPS.size] },
+                onZoomCycle = { zoom = ZOOM_STEPS.firstOrNull { it > zoom + 0.05f } ?: 1f },
+                onPinch = { factor -> zoom = (zoom * factor).coerceIn(1f, MAX_ZOOM) },
+                onOpenSwitchLab = onOpenSwitchLab,
                 onReset = {
                     zoom = 1f
                     scope.launch { hScroll.animateScrollTo(0) }
@@ -154,7 +162,7 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().weight(0.44f).padding(horizontal = 12.dp)
             )
             HardwareSegmented(
-                options = listOf("Colorway", "Case", "RGB", "Keymap", "Switch"),
+                options = listOf("Colorway", "Case", "RGB", "Keymap"),
                 selectedIndex = deckTab,
                 onSelect = { deckTab = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
@@ -177,8 +185,7 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
                     }
                     1 -> CaseDeck(vm)
                     2 -> RgbDeck(vm)
-                    3 -> KeymapDeck(vm)
-                    else -> SwitchStudioDeck(vm)
+                    else -> KeymapDeck(vm)
                 }
             }
         }
@@ -195,29 +202,26 @@ fun MainConfiguratorScreen(vm: KeyboardViewModel, onBack: () -> Unit) {
         )
     }
 
-    if (confirmLeave) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            containerColor = KC.PanelSolid,
-            title = { Text("Leave without saving?", color = KC.TextHi) },
-            text = { Text("Your changes to this build haven't been saved to the cloud.", color = KC.TextMid) },
-            confirmButton = { TextButton(onClick = { confirmLeave = false; onBack() }) { Text("Leave", color = KC.Danger) } },
-            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Keep editing") } }
+    if (showSave) {
+        SaveBuildDialog(
+            vm = vm,
+            onDismiss = { showSave = false },
+            onConfirm = { showSave = false; vm.saveToCloud() }
         )
     }
 }
 
 @Composable
-private fun StudioTopBar(vm: KeyboardViewModel, onBack: () -> Unit, onExport: () -> Unit) {
+private fun StudioTopBar(vm: KeyboardViewModel, onNew: () -> Unit, onExport: () -> Unit, onSave: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(KC.Panel)
-                .border(1.dp, KC.Hairline, RoundedCornerShape(12.dp)).clickable(onClick = onBack),
+                .border(1.dp, KC.Hairline, RoundedCornerShape(12.dp)).clickable(onClick = onNew),
             contentAlignment = Alignment.Center
-        ) { Text("‹", color = KC.TextHi, fontSize = 24.sp, modifier = Modifier.offset(y = (-2).dp)) }
+        ) { Text("+", color = KC.Cyan, fontSize = 24.sp, fontWeight = FontWeight.Light, modifier = Modifier.offset(y = (-1).dp)) }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MonoBadge(vm.presetId?.let { "BUILD #%03d".format(it) } ?: "NEW BUILD")
@@ -242,7 +246,7 @@ private fun StudioTopBar(vm: KeyboardViewModel, onBack: () -> Unit, onExport: ()
         Spacer(Modifier.width(8.dp))
         GlowButton(
             text = if (vm.presetId == null) "Save" else "Update",
-            onClick = vm::saveToCloud,
+            onClick = onSave,
             loading = vm.saving,
             loadingText = "Saving"
         )
@@ -256,12 +260,14 @@ private fun DeskmatStage(
     hScroll: ScrollState,
     vScroll: ScrollState,
     onZoomCycle: () -> Unit,
+    onPinch: (Float) -> Unit,
+    onOpenSwitchLab: () -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(22.dp)
     val keys = vm.keys
-    BoxWithConstraints(modifier.clip(shape).deskmat().border(1.dp, KC.Hairline, shape)) {
+    BoxWithConstraints(modifier.clip(shape).deskmat().border(1.dp, KC.Hairline, shape).pinchToZoom(onPinch)) {
         val boardW = boardWidthFor(keys, maxWidth - 24.dp) * zoom
         val boardH = boardW / BoardGeometry.aspect(keys)
         val topSpace = ((maxHeight - boardH) / 2).coerceAtLeast(46.dp)
@@ -313,16 +319,89 @@ private fun DeskmatStage(
             }
         }
 
-        val units = keys.maxOf { it.x + it.w }
-        val rows = (keys.maxOf { it.y } + 1).toInt()
-        Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MonoBadge("%.2fu × %dR · %d KEYS".format(units, rows, keys.size), color = KC.TextMid)
-            if (scrollsSideways) MonoBadge("⇆ SWIPE", color = KC.Cyan)
+        Row(Modifier.align(Alignment.BottomStart).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            HudPill("${vm.switchSpec.type.api.uppercase()} ${vm.switchSpec.springWeight}G", dot = vm.switchSpec.type.led(), onClick = onOpenSwitchLab)
+            if (scrollsSideways) MonoBadge("⇆", color = KC.Cyan)
         }
         Row(Modifier.align(Alignment.BottomEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             HudPill("%.1f×".format(zoom), active = zoom > 1f, onClick = onZoomCycle)
             HudPill("⌖ CENTER", onClick = onReset)
         }
+    }
+}
+
+private fun Modifier.pinchToZoom(onPinch: (Float) -> Unit) = this.pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.changes.count { it.pressed } >= 2) {
+                val factor = event.calculateZoom()
+                if (factor != 1f) onPinch(factor)
+                event.changes.forEach { if (it.positionChanged()) it.consume() }
+            }
+        } while (event.changes.any { it.pressed })
+    }
+}
+
+@Composable
+private fun SaveBuildDialog(vm: KeyboardViewModel, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val spec = vm.switchSpec
+    val cw = vm.colorway
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = KC.PanelSolid,
+        title = { Text(if (vm.presetId == null) "Save build to cloud" else "Update build", color = KC.TextHi) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = vm.buildName,
+                    onValueChange = vm::changeName,
+                    singleLine = true,
+                    label = { Text("Build name") },
+                    colors = studioFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                SummaryHeader("BOARD")
+                SummaryRow("Layout", "${vm.layoutName} · ${vm.keys.size} keys")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Colorway", fontFamily = KC.Mono, fontSize = 11.sp, color = KC.TextLo, modifier = Modifier.width(96.dp))
+                    listOf(cw.alphas, cw.mods, cw.accents, cw.case).forEach {
+                        Box(Modifier.padding(end = 4.dp).size(16.dp).clip(RoundedCornerShape(4.dp)).background(Color(it))
+                            .border(1.dp, KC.HairlineStrong, RoundedCornerShape(4.dp)))
+                    }
+                }
+                SummaryRow("Case", vm.caseMaterial.label)
+                SummaryRow("RGB", "${vm.rgbMode.label} · ${(vm.rgbBrightness * 100).toInt()}%")
+                SummaryRow("Keymap", "${vm.keymap.size} remap(s) · ${vm.keyColors.size} painted key(s)")
+                SummaryHeader("SWITCH LAB")
+                SummaryRow("Type", "${spec.type.api} · ${spec.springWeight} g")
+                SummaryRow("Housing", spec.housing.api)
+                SummaryRow("Stem", spec.stem.api)
+                SummaryRow("Mods", listOfNotNull(if (spec.isLubed) "Lubed" else null, if (spec.isFilmed) "Filmed" else null)
+                    .ifEmpty { listOf("Stock") }.joinToString(" · "))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = vm.buildName.isNotBlank()) {
+                Text(if (vm.presetId == null) "Save" else "Update", color = KC.Cyan, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun SummaryHeader(text: String) {
+    Text(text, fontFamily = KC.Mono, fontSize = 10.sp, letterSpacing = 2.sp, color = KC.Cyan, modifier = Modifier.padding(top = 4.dp))
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String) {
+    Row {
+        Text(label, fontFamily = KC.Mono, fontSize = 11.sp, color = KC.TextLo, modifier = Modifier.width(96.dp))
+        Text(value, fontFamily = KC.Mono, fontSize = 11.sp, color = KC.TextHi)
     }
 }
 

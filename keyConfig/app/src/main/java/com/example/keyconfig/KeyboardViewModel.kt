@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.keyconfig.data.KeyCraftRepository
 import com.example.keyconfig.data.remote.ApiResult
+import com.example.keyconfig.data.remote.PartDto
 import com.example.keyconfig.data.remote.PresetDto
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -204,6 +205,70 @@ class KeyboardViewModel(
                 is ApiResult.Failure -> _messages.send(result.error.readable())
             }
         }
+    }
+
+    fun load(preset: PresetDto?) {
+        presetId = preset?.id
+        apply(if (preset != null) BuildDesign.fromPreset(preset) else BuildDesign())
+        tool = EditTool.PRESS
+        layer = 0
+        editingKey = null
+        inspectedKey = null
+        hasUnsavedChanges = false
+    }
+
+    fun tryPart(part: PartDto) {
+        val specs = part.specs.orEmpty()
+        fun spec(key: String) = specs[key]?.toString()
+        val accent = parseHex(part.accentHex)
+        spec("layout")?.let { if (it in Layouts.names) setLayout(it) }
+        when (part.category) {
+            "SWITCH" -> {
+                val grams = spec("actuation")?.filter { it.isDigit() }?.toIntOrNull() ?: switchSpec.springWeight
+                switchSpec = SwitchSpec(
+                    type = SwitchType.fromApi(spec("type")),
+                    housing = SwitchHousing.fromApi(spec("housing")),
+                    stem = SwitchStem.fromApi(spec("stem")),
+                    springWeight = grams.coerceIn(SwitchSpec.MIN_WEIGHT, SwitchSpec.MAX_WEIGHT),
+                    isLubed = specs["lubed"] as? Boolean ?: switchSpec.isLubed,
+                    isFilmed = switchSpec.isFilmed
+                )
+            }
+            "KEYCAP" -> {
+                val match = Presets.all.firstOrNull { part.name.contains(it.name, ignoreCase = true) }
+                if (match != null) applyPreset(match)
+                else if (accent != null) {
+                    colorway = colorway.copy(accents = accent)
+                    keyColors.clear()
+                }
+            }
+            "CASE" -> {
+                val material = spec("material").orEmpty().lowercase()
+                when {
+                    "polycarbonate" in material -> caseMaterial = CaseMaterial.POLYCARBONATE
+                    "aluminum" in material || "steel" in material -> caseMaterial = CaseMaterial.ANODIZED
+                    "carbon" in material -> caseMaterial = CaseMaterial.CARBON
+                }
+                if (accent != null) colorway = colorway.copy(case = accent)
+            }
+            "PCB" -> {
+                rgbMode = when (spec("rgb")?.lowercase()) {
+                    "per-key" -> RgbMode.RAINBOW_WAVE
+                    "underglow" -> RgbMode.BREATHING
+                    "none" -> RgbMode.OFF
+                    else -> rgbMode
+                }
+                if (accent != null) rgbColor = accent
+            }
+        }
+        changed()
+        _messages.trySend("Trying ${part.name} on your board")
+    }
+
+    fun switchBadge(): String = buildString {
+        append("${switchSpec.type.api} ${switchSpec.springWeight}g")
+        if (switchSpec.isLubed) append(" • Lubed")
+        if (switchSpec.isFilmed) append(" • Filmed")
     }
 
     private fun apply(d: BuildDesign) {

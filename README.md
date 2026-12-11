@@ -45,16 +45,22 @@ cd keyConfig
 
 **Login and Register.** After login the token is saved with DataStore, so you stay logged in after closing the app. An interceptor adds the token to every request. If the token expires (server returns 401) it logs you out.
 
-**Build showcase.** Your saved builds show up in a 2 column grid with a small preview of each keyboard. From here you can load a build, delete it, or start a new one. Pull down to refresh.
+After login there's a bottom bar with 4 tabs: **Board**, **Switch Lab**, **Parts Store** and **My Builds**. Board and Switch Lab work on the same build, so a switch you tune shows up on the board straight away. Logging out clears everything on screen, so the next account starts fresh.
 
-**Configurator.** This is the main screen. The keyboard sits on a deskmat at the top and the controls are at the bottom, split into 4 tabs:
+**My Builds.** Your saved builds show up in a 2 column grid with a small preview of each keyboard and a switch badge (like `Tactile 62g • Lubed • Filmed`). From here you can open a build in the studio, delete it, or start a new one. Pull down to refresh.
+
+**Board.** The keyboard sits on a deskmat at the top and the controls are at the bottom, split into 4 sections:
 
 - Colorway: 5 preset kits (Cyberpunk, Botanical, Retro 9009, Stealth, Sakura), or pick your own colors for the alphas, mods and accents. There's also a brush to paint single keys.
 - Case: 5 case materials (anodized aluminum, frosted polycarbonate, brass, navy, matte carbon).
 - RGB: Off, Solid, Breathing, Rainbow Wave and Pulsing, plus color, brightness and animation speed.
 - Keymap: tap a key to see its ID and what it does on layer 0 and layer 1 (FN), then edit it.
 
-Other stuff: 5 layouts (60%, 65%, 75%, TKL, 100%), keys animate when you press them, zoom on the board, and you can export the keyboard as a PNG. Save sends a POST for a new build and a PUT when you update an existing one.
+Other stuff: 5 layouts (60%, 65%, 75%, TKL, 100%), keys animate when you press them, pinch or tap to zoom, and you can export the keyboard as a PNG. Save opens a summary of the board and the switch settings, then sends a POST for a new build or a PUT when you update one.
+
+**Switch Lab.** A drawn cross-section of a switch. Tap it and the stem presses down, the spring squashes, the contact leaf lights up and it plays a click/thock sound. You pick the type (Linear, Tactile, Clicky), spring weight (35–80 g), housing, stem, lube and film, and the sound bars (thock, clack, smoothness, tactility) update live.
+
+**Parts Store.** 2 column grid of PCBs, switches, keycaps and cases with search and category filters. Each part can go in your cart, or you can press TRY to put it on your board (a switch changes the Switch Lab settings, a keycap set changes the colors, and so on). The cart belongs to your account. You can change quantities, remove items and check out to get a receipt.
 
 **Errors.** If the backend rejects something (like a wrong email format or an email that's already registered), the message shows under the right input field or as a snackbar.
 
@@ -62,18 +68,22 @@ Other stuff: 5 layouts (60%, 65%, 75%, TKL, 100%), keys animate when you press t
 
 ```
 keyConfig/app/src/main/java/com/example/keyconfig/
-  MainActivity.kt          decides which screen to show (login or builds)
+  MainActivity.kt          decides which screen to show (login or the app)
+  ui/MainScaffold.kt       bottom bar with the 4 tabs (Navigation Compose)
   KeyCraftApp.kt           sets up the API, token storage and repository
   Models.kt                layouts, colorways, RGB modes, case materials
   BuildDesign.kt           converts a build to/from the backend preset format
   KeyboardRenderer.kt      draws the keyboard (case, keycaps, lighting)
-  KeyboardViewModel.kt     state for the configurator + saving
+  KeyboardViewModel.kt     state for the board + switch lab + saving
+  SwitchSpec.kt            switch options and the numbers behind the sound bars
+  SwitchSound.kt           makes the switch sound in code
   data/remote/             Retrofit API, request/response classes, interceptor
   data/local/              DataStore for the login token
   data/KeyCraftRepository  the screens talk to this, not to Retrofit directly
   ui/auth/                 login + register
   ui/builds/               saved builds grid
-  ui/visualizer/           keyboard canvas + configurator screen
+  ui/visualizer/           keyboard canvas, Board screen, Switch Lab screen
+  ui/shop/                 parts store, cart sheet
   ui/common/               shared buttons, sliders, color picker
   ui/theme/                colors and fonts
 ```

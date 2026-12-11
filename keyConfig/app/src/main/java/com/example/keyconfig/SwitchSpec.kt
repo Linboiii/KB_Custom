@@ -55,6 +55,58 @@ data class SwitchSpec(
         return "$base · ${extras.joinToString(", ")}"
     }
 
+    private val weightNorm: Float
+        get() = (springWeight - MIN_WEIGHT).toFloat() / (MAX_WEIGHT - MIN_WEIGHT)
+
+    fun actuationForce(): Int = springWeight
+
+    fun bottomOutForce(): Int = (springWeight * 1.22f + when (type) {
+        SwitchType.LINEAR -> 0f
+        SwitchType.TACTILE -> 6f
+        SwitchType.CLICKY -> 9f
+    }).toInt()
+
+    fun preTravelMm(): Float = when (type) {
+        SwitchType.LINEAR -> 2.0f
+        SwitchType.TACTILE -> 1.8f
+        SwitchType.CLICKY -> 2.2f
+    }
+
+    fun totalTravelMm(): Float = 4.0f
+
+    fun thock(): Float = (0.25f + when (housing) {
+        SwitchHousing.NYLON -> 0.35f
+        SwitchHousing.UHMWPE -> 0.3f
+        SwitchHousing.POM -> 0.2f
+        SwitchHousing.POLYCARBONATE -> 0f
+    } + (if (isFilmed) 0.1f else 0f) + (if (isLubed) 0.1f else 0f) + 0.1f * weightNorm -
+        (if (type == SwitchType.CLICKY) 0.2f else 0f)).coerceIn(0.05f, 1f)
+
+    fun clack(): Float = (0.15f + when (housing) {
+        SwitchHousing.POLYCARBONATE -> 0.5f
+        SwitchHousing.POM -> 0.3f
+        SwitchHousing.UHMWPE -> 0.15f
+        SwitchHousing.NYLON -> 0.1f
+    } + (if (type == SwitchType.CLICKY) 0.35f else 0f) - (if (isLubed) 0.1f else 0f) -
+        (if (stem == SwitchStem.LY) 0f else 0.05f)).coerceIn(0.05f, 1f)
+
+    fun smoothness(): Float = (0.35f + (if (isLubed) 0.35f else 0f) + when (stem) {
+        SwitchStem.POM -> 0.15f
+        SwitchStem.UHMWPE -> 0.2f
+        SwitchStem.LY -> 0.1f
+        SwitchStem.NYLON -> -0.05f
+    } + when (type) {
+        SwitchType.LINEAR -> 0.1f
+        SwitchType.TACTILE -> -0.05f
+        SwitchType.CLICKY -> -0.1f
+    }).coerceIn(0.05f, 1f)
+
+    fun tactility(): Float = (when (type) {
+        SwitchType.LINEAR -> 0.05f
+        SwitchType.TACTILE -> 0.72f
+        SwitchType.CLICKY -> 0.88f
+    } + 0.1f * weightNorm).coerceIn(0.05f, 1f)
+
     fun weightClass(): String = when {
         springWeight < 45 -> "Light"
         springWeight <= 62 -> "Medium"

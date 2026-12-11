@@ -1,5 +1,8 @@
 package com.example.keyconfig.ui.builds
 
+import androidx.compose.material3.ExtendedFloatingActionButton
+import com.example.keyconfig.SwitchSpec
+import com.example.keyconfig.SwitchType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,9 +77,9 @@ import java.time.format.DateTimeFormatter
 fun SavedBuildsScreen(
     vm: SavedBuildsViewModel,
     userName: String,
+    activeId: Int?,
     onOpen: (PresetDto) -> Unit,
-    onCreate: () -> Unit,
-    onShop: () -> Unit
+    onCreate: () -> Unit
 ) {
     val snackbar = remember { SnackbarHostState() }
     var toDelete by remember { mutableStateOf<PresetDto?>(null) }
@@ -87,7 +90,18 @@ fun SavedBuildsScreen(
 
     Scaffold(
         containerColor = KC.Obsidian,
-        snackbarHost = { SnackbarHost(snackbar) }
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (vm.hasLoaded) {
+                ExtendedFloatingActionButton(
+                    onClick = onCreate,
+                    containerColor = KC.Cyan,
+                    contentColor = Color(0xFF001F29),
+                    text = { Text("New Build", fontWeight = FontWeight.Bold) },
+                    icon = { Text("+", fontSize = 22.sp, fontWeight = FontWeight.Light) }
+                )
+            }
+        }
     ) { pad ->
         PullToRefreshBox(
             isRefreshing = vm.loading && vm.hasLoaded,
@@ -102,7 +116,7 @@ fun SavedBuildsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Header(userName, count = vm.presets.size, onShop = onShop, onLogout = { confirmLogout = true })
+                    Header(userName, count = vm.presets.size, onLogout = { confirmLogout = true })
                 }
                 when {
                     !vm.hasLoaded && vm.loadError == null -> item(span = { GridItemSpan(maxLineSpan) }) {
@@ -125,6 +139,7 @@ fun SavedBuildsScreen(
                         items(vm.presets, key = { it.id }) { preset ->
                             BuildCard(
                                 preset = preset,
+                                active = preset.id == activeId,
                                 deleting = vm.deletingId == preset.id,
                                 onOpen = { onOpen(preset) },
                                 onDelete = { toDelete = preset }
@@ -143,7 +158,7 @@ fun SavedBuildsScreen(
                         }
                     }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.navigationBarsPadding()) }
+                item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(72.dp)) }
             }
         }
     }
@@ -172,17 +187,15 @@ fun SavedBuildsScreen(
 }
 
 @Composable
-private fun Header(userName: String, count: Int, onShop: () -> Unit, onLogout: () -> Unit) {
+private fun Header(userName: String, count: Int, onLogout: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("KEYCRAFT", fontFamily = KC.Mono, fontSize = 12.sp, letterSpacing = 5.sp, color = KC.Cyan)
             Spacer(Modifier.weight(1f))
-            GhostButton("SHOP", onShop, color = KC.Cyan)
-            Spacer(Modifier.width(8.dp))
             GhostButton("LOG OUT", onLogout)
         }
         Spacer(Modifier.height(6.dp))
-        Text("Build showcase", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = KC.TextHi)
+        Text("My Builds", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = KC.TextHi)
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (userName.isNotBlank()) MonoBadge(userName.uppercase(), color = KC.TextHi, accent = KC.Cyan)
@@ -236,7 +249,7 @@ private fun NewBuildTile(onCreate: () -> Unit, empty: Boolean) {
 }
 
 @Composable
-private fun BuildCard(preset: PresetDto, deleting: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun BuildCard(preset: PresetDto, active: Boolean, deleting: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
     val design = remember(preset) { BuildDesign.fromPreset(preset) }
     val keys = remember(design.layoutName) { Layouts.get(design.layoutName) }
     val style = remember(design) {
@@ -251,7 +264,7 @@ private fun BuildCard(preset: PresetDto, deleting: Boolean, onOpen: () -> Unit, 
             .fillMaxWidth()
             .clip(shape)
             .background(Brush.verticalGradient(listOf(KC.PanelRaised.copy(alpha = 0.9f), KC.Panel)))
-            .border(1.dp, KC.Hairline, shape)
+            .border(1.dp, if (active) KC.Cyan.copy(alpha = 0.6f) else KC.Hairline, shape)
             .clickable(onClick = onOpen)
     ) {
         Box(
@@ -263,6 +276,7 @@ private fun BuildCard(preset: PresetDto, deleting: Boolean, onOpen: () -> Unit, 
             KeyboardThumbnail(keys, style, primaryOf = { k -> design.keymap["0:${k.id}"] ?: k.label }, modifier = Modifier.padding(top = 26.dp))
             Row(Modifier.align(Alignment.TopStart).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 MonoBadge(preset.layoutType)
+                if (active) MonoBadge("ON BOARD", color = KC.Cyan, accent = KC.Cyan)
             }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(top = 9.dp, end = 2.dp).size(9.dp)
@@ -282,12 +296,16 @@ private fun BuildCard(preset: PresetDto, deleting: Boolean, onOpen: () -> Unit, 
                 (if (rgbOn) design.rgbMode.label.uppercase() else "LEDS OFF") + " · " + design.caseMaterial.code,
                 fontFamily = KC.Mono, fontSize = 10.sp, letterSpacing = 0.6.sp, color = KC.TextLo, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
+            Text(
+                switchBadge(design.switch),
+                fontFamily = KC.Mono, fontSize = 10.sp, color = switchLed(design.switch), maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
             formatDate(preset.updatedAt)?.let {
                 Text(it, fontSize = 11.sp, color = KC.TextMid, maxLines = 1)
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CardAction("LOAD", KC.Cyan, Modifier.weight(1f), enabled = true, onClick = onOpen)
+                CardAction("OPEN IN STUDIO", KC.Cyan, Modifier.weight(1f), enabled = true, onClick = onOpen)
                 Spacer(Modifier.width(8.dp))
                 if (deleting) {
                     Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
@@ -311,9 +329,21 @@ private fun CardAction(text: String, color: Color, modifier: Modifier, enabled: 
             .background(color.copy(alpha = 0.1f))
             .border(1.dp, color.copy(alpha = 0.45f), shape)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, fontFamily = KC.Mono, fontSize = 11.sp, letterSpacing = 1.5.sp, color = color, fontWeight = FontWeight.Bold) }
+    ) { Text(text, fontFamily = KC.Mono, fontSize = 10.sp, letterSpacing = 0.6.sp, color = color, fontWeight = FontWeight.Bold, maxLines = 1) }
+}
+
+private fun switchBadge(s: SwitchSpec): String = buildString {
+    append("${s.type.api} ${s.springWeight}g")
+    if (s.isLubed) append(" • Lubed")
+    if (s.isFilmed) append(" • Filmed")
+}
+
+private fun switchLed(s: SwitchSpec): Color = when (s.type) {
+    SwitchType.LINEAR -> Color(0xFFFF6B78)
+    SwitchType.TACTILE -> Color(0xFFD69A62)
+    SwitchType.CLICKY -> Color(0xFF6FA0FF)
 }
 
 private val dateFormat = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm")

@@ -49,7 +49,7 @@ fun CartBottomSheet(vm: CatalogViewModel, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = KC.PanelSolid) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your cart", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = KC.TextHi, modifier = Modifier.weight(1f))
+                Text("Build cart", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = KC.TextHi, modifier = Modifier.weight(1f))
                 MonoBadge("${cart.itemsCount} ITEM(S)", color = KC.TextHi, accent = KC.Cyan)
             }
             Spacer(Modifier.size(12.dp))
@@ -79,12 +79,12 @@ fun CartBottomSheet(vm: CatalogViewModel, onDismiss: () -> Unit) {
                 HorizontalDivider(color = KC.Hairline)
                 Spacer(Modifier.size(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("TOTAL", fontFamily = KC.Mono, fontSize = 12.sp, letterSpacing = 2.sp, color = KC.TextMid, modifier = Modifier.weight(1f))
+                    Text("SUBTOTAL", fontFamily = KC.Mono, fontSize = 12.sp, letterSpacing = 2.sp, color = KC.TextMid, modifier = Modifier.weight(1f))
                     Text(money(cart.totalPrice), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = KC.TextHi)
                 }
                 Spacer(Modifier.size(14.dp))
                 GlowButton(
-                    text = "Checkout",
+                    text = "Complete Build Order",
                     onClick = vm::checkout,
                     modifier = Modifier.fillMaxWidth(),
                     loading = vm.checkingOut,
